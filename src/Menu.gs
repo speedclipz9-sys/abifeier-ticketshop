@@ -31,7 +31,7 @@ function buildMenu_(ui) {
     .addItem('Zugangscodes anzeigen', 'menuShowCodes')
     .addItem('Zugangscodes neu erzeugen', 'menuRegenerateCodes')
     .addItem('E-Mail-Warteschlange jetzt senden', 'menuProcessQueue')
-    .addItem('Einrichten / reparieren', 'setup');
+    .addItem('Einrichten / reparieren', 'menuSetup');
 }
 
 /** Bestellcode aus der markierten Zeile (Blatt Bestellungen oder Tickets). */

@@ -25,12 +25,15 @@ function setup() {
   clearSettingsCache_();
   log_('Einrichtung ausgeführt', '', 'Version ' + APP_VERSION_);
 
-  var msg = 'Fertig eingerichtet.\n\nZugangscodes findest du im Menü „Ticketshop → Zugangscodes anzeigen“.';
-  try {
-    SpreadsheetApp.getUi().alert('Ticketshop', msg, SpreadsheetApp.getUi().ButtonSet.OK);
-  } catch (e) {
-    console.log(msg);
-  }
+  // Kein Dialogfenster hier: Beim Start aus dem Apps-Script-Editor erscheint es
+  // im Tabellen-Tab und das Skript wartet unbemerkt bis zum Zeitlimit.
+  console.log('Fertig eingerichtet. Zugangscodes: im Sheet Menü „🎟️ Ticketshop → Zugangscodes anzeigen“.');
+}
+
+/** Menü „Einrichten / reparieren“: wie setup(), danach eine Meldung in der Tabelle. */
+function menuSetup() {
+  setup();
+  sheetUi_().alert('Ticketshop', 'Fertig eingerichtet.\n\nZugangscodes findest du im Menü „🎟️ Ticketshop → Zugangscodes anzeigen“.', sheetUi_().ButtonSet.OK);
 }
 
 function sheetColor_(name) {
