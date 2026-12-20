@@ -72,7 +72,7 @@ Im Terminal:
 clasp push -f
 ```
 
-Es erscheint eine Liste mit etwa 18 Dateien („Pushed 18 files“). Im Apps-Script-Tab siehst du nach dem Neuladen (F5) links die Dateien `Admin.gs`, `App.html` usw.
+Es erscheint eine Liste mit etwa 35 Dateien („Pushed 35 files“). Im Apps-Script-Tab siehst du nach dem Neuladen (F5) links die Dateien `Admin.gs`, `App.html` usw.
 
 ---
 
