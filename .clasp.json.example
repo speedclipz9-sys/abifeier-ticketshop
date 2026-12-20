@@ -1,5 +1,4 @@
 {
   "scriptId": "HIER-DIE-SKRIPT-ID-EINTRAGEN",
-  "rootDir": "src",
-  "filePushOrder": ["src/Config.gs", "src/Util.gs", "src/Texts.gs"]
+  "rootDir": "src"
 }

@@ -1,0 +1,74 @@
+# Ticketshop Abifeier 2027
+
+Ein eigener, kostenloser Ticketshop für die Abifeier 2027 des Phorms Campus München. Er ersetzt pretix.
+Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebunden ist. Man braucht keinen Server und keine Domain, und das Orga-Team sieht alle Bestellungen direkt in der Tabelle.
+
+- Gäste bestellen ohne Konto über einen Link (Deutsch/Englisch).
+- Bezahlt wird per Überweisung (mit GiroCode) oder PayPal.
+- Nach der Zahlung kommen die Tickets mit QR-Code per E-Mail.
+- Am Eingang scannt das Team die QR-Codes mit der normalen Handykamera.
+
+**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick).
+
+## Stand
+
+| Etappe | Inhalt | Stand |
+|---|---|---|
+| 1 | Grundgerüst, `setup()`, Einstellungen, Startseite mit Verfügbarkeit, Manager-Seite | ✅ fertig |
+| 2 | Bestellformular, Prüfung, Speicherung, Bestellseite, E-Mail „Bestellung eingegangen“ | ✅ fertig |
+| 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR | offen |
+| 4 | Einlass | offen |
+| 5 | PayPal (Sandbox, dann live) | offen |
+| 6 | Automatik: Erinnerungen, Ablauf, Warteliste, Storno/Umschreiben durch Gäste | offen |
+| 7 | Feinschliff: Englisch, Design, Datenschutzseiten, Anleitungen | offen |
+
+## Aufbau
+
+```
+src/                 ← wird mit clasp zu Google hochgeladen
+  appsscript.json    Manifest (Web-App: Ausführen als ich, Zugriff jeder)
+  Config.gs          Blätter, Spalten, alle Einstellungen mit Standardwerten
+  Texts.gs           ALLE Texte (Webseite, Fehlermeldungen, E-Mails) DE + EN
+  Settings.gs        Einstellungen lesen/prüfen/speichern, Verkaufszeitraum
+  Orders.gs          Verfügbarkeit, Prüfung, Bestellung speichern (mit Sperre)
+  Mail.gs            E-Mails, Tageskontingent, Warteschlange
+  Admin.gs           Manager-Seite (Übersicht, Einstellungen, Abiturientenliste)
+  Auth.gs            Admin-/Team-Code, Sperre nach Fehlversuchen
+  Web.gs             doGet und alle öffentlichen api_*-Funktionen
+  Setup.gs           setup(), Menü im Sheet, stündliche Automatik
+  Legal.gs           Impressum, Datenschutz, Stornoregeln (Entwürfe)
+  Store.gs, Util.gs  Tabellenzugriff, Hilfsfunktionen
+  QrLib.gs           QR-Code-Bibliothek (qrcode-generator, MIT), mitgeliefert
+  Logo.gs            Logo als eingebettetes Bild
+  Index.html, Styles.html, App.html, AppAdmin.html   Webseite (ohne Framework)
+tests/               automatische Tests mit nachgebauten Google-Diensten
+dev/server.js        lokale Vorschau: npm run dev → http://localhost:8080
+docs/                Anleitungen
+```
+
+### Sicherheitsprinzipien
+- Funktionen, deren Name auf `_` endet, sind in Apps Script privat. Von außen aufrufbar sind nur `doGet`, `api_*`, Menü-Funktionen (laufen nur im Sheet), `setup` und `cronHourly`. Ein Test prüft das.
+- Preis, Anzahl, Grenzen und Pflichtfelder prüft immer der Server. Der Betrag wird nur dort berechnet.
+- Verfügbarkeit prüfen und Bestellung speichern passiert gemeinsam unter `LockService`. Ein Doppelklick erzeugt dank Absende-ID nur eine Bestellung.
+- Jeder Text wird mit `'` ins Sheet geschrieben. Formeln wie `=1+1` werden so nie ausgeführt, und `+49 …` bleibt unverändert.
+- Die Webseite setzt Gasteingaben nur als Text ein (`textContent`), E-Mails escapen alles.
+- Bestellseiten öffnen sich nur mit Code **und** geheimem 24-stelligem Schlüssel.
+- Geheimnisse (Admin-/Team-Code, PayPal-Zugangsdaten) liegen nur in den Script Properties.
+
+## Entwickeln & testen
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run dev
+```
+
+`npm test` führt die automatischen Tests aus, `npm run dev` startet die lokale Vorschau.
+
+Hochladen zu Google: `.clasp.json` anlegen (siehe `.clasp.json.example`), dann `npm run push`.
