@@ -48,8 +48,9 @@ function buildBoot_(view, lang, p) {
     t: TEXTS_[lang].ui,
     logo: 'data:image/png;base64,' + LOGO_PNG_B64_,
     logoLight: 'data:image/png;base64,' + LOGO_LIGHT_PNG_B64_,
-    info: publicInfo_(lang)
+    info: publicInfo_(lang, view === 'shop' ? p.invite : null)
   };
+  if (view === 'shop' && p.invite) boot.params = { invite: String(p.invite).replace(/[^a-z0-9]/gi, '').slice(0, 40) };
   if (view === 'order') {
     var o = findOrderWithKey_(p.code, p.key);
     boot.order = o ? orderView_(o, lang) : null;
@@ -78,8 +79,8 @@ function apiWrap_(lang, fn) {
 
 /* ------------------------- öffentliche API ------------------------- */
 
-function api_info(lang) {
-  return apiWrap_(lang, function () { return { ok: true, info: publicInfo_(lang_(lang)) }; });
+function api_info(lang, invite) {
+  return apiWrap_(lang, function () { return { ok: true, info: publicInfo_(lang_(lang), invite) }; });
 }
 
 function api_checkStudent(name, lang) {

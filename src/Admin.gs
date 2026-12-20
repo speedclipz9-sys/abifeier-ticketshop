@@ -23,6 +23,13 @@ var ADMIN_ACTIONS_ = {
   rename: function (p) { return renameGuest_(p.ticketId, p.name, { by: 'Manager-Seite' }); },
   bankPreview: function (p) { return bankPreview_(p.text); },
   checkinInfo: function () { return adminCheckinInfo_(); },
+  waitlist: function () { return adminWaitlist_(); },
+  waitlistInvite: function (p) { return waitlistInvite_(p.row, 'Manager-Seite'); },
+  waitlistRemove: function (p) { return waitlistRemove_(p.row, 'Manager-Seite'); },
+  broadcastPreview: function (p) { return adminBroadcastPreview_(p); },
+  broadcastTest: function (p) { return adminBroadcastTest_(p); },
+  broadcastSend: function (p) { return adminBroadcastSend_(p); },
+  runAuto: function () { var r = autoPayments_(); r.lapsed = waitlistSweep_(); r.ok = true; return r; },
   bankBook: function (p) { return bankBook_(p.entries, 'Manager-Seite (Kontoauszug)'); },
   deleteTests: function (p) {
     if (p.confirm !== 'LÖSCHEN') return { ok: false, error: 'Bitte zur Bestätigung LÖSCHEN eingeben.' };

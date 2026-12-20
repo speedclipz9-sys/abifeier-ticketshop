@@ -191,6 +191,11 @@ function paypalSettle_(s, o, by) {
   if (g.code === 404) return { state: 'none' };
   if (g.code !== 200) { log_('PayPal Fehler', o.code, 'Abruf: ' + paypalIssue_(g), by); return { state: 'error' }; }
   var order = g.body;
+  var cur = findOrder_(o.code);
+  if (order.status === 'APPROVED' && cur && cur.status === STATUS_.CANCELLED) {
+    // Storniert: Geld gar nicht erst einziehen
+    return { state: 'voided' };
+  }
   if (order.status === 'APPROVED') {
     var c = paypalFetch_(s, 'post', path + '/capture', {}, 'capture-' + id);
     if (c.code === 200 || c.code === 201) order = c.body;

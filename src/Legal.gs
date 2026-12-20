@@ -37,6 +37,7 @@ function legalHtml_(view, lang) {
       h('Who is responsible?') + addr +
       h('What data do we process and why?') +
       '<p>To sell tickets for ' + esc_(event) + ' we process: name of the graduating student you order for, guest names, meal choice, optional allergy information, your name, email address, optional phone number and billing address, order and payment data (amount, payment method, payment date, PayPal transaction IDs) and the check-in time at the entrance.</p>' +
+      '<p>If you join the waiting list, we store your name, email address, the number of tickets requested and, optionally, the name of the graduating student, in order to notify you when tickets become available. You can ask us by email to remove you at any time.</p>' +
       '<p>Legal basis: performance of the contract (Art. 6(1)(b) GDPR). Allergy information is health data; we only process it with your explicit consent (Art. 9(2)(a) GDPR), which you can withdraw at any time.</p>' +
       h('Who receives the data?') +
       '<p>The shop runs on Google services (Google Apps Script and Google Sheets) of Google Ireland Ltd.; Google processes data on our behalf. Only the core organising team has access. The caterer receives meal choices and allergy information without contact details. ' +
@@ -52,6 +53,7 @@ function legalHtml_(view, lang) {
     h('Wer ist verantwortlich?') + addr +
     h('Welche Daten verarbeiten wir und wozu?') +
     '<p>Für den Ticketverkauf zur ' + esc_(event) + ' verarbeiten wir: Name der Abiturientin bzw. des Abiturienten, für die/den du bestellst, Namen der Gäste, Essenswahl, freiwillige Angaben zu Allergien, deinen Namen, deine E-Mail-Adresse, freiwillig Telefonnummer und Rechnungsadresse, Bestell- und Zahlungsdaten (Betrag, Zahlungsart, Zahlungsdatum, PayPal-Transaktionsnummern) sowie die Uhrzeit des Einlasses.</p>' +
+    '<p>Wenn du dich in die Warteliste einträgst, speichern wir deinen Namen, deine E-Mail-Adresse, die gewünschte Anzahl und freiwillig den Namen der Abiturientin bzw. des Abiturienten, um dich bei frei werdenden Tickets zu benachrichtigen. Du kannst dich jederzeit per E-Mail austragen lassen.</p>' +
     '<p>Rechtsgrundlage ist die Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO). Angaben zu Allergien sind Gesundheitsdaten; wir verarbeiten sie nur mit deiner ausdrücklichen Einwilligung (Art. 9 Abs. 2 lit. a DSGVO), die du jederzeit widerrufen kannst.</p>' +
     h('Wer bekommt die Daten?') +
     '<p>Der Shop läuft auf Diensten von Google (Google Apps Script und Google Sheets) der Google Ireland Ltd.; Google verarbeitet die Daten in unserem Auftrag. Zugriff hat nur das engste Orga-Team. Das Catering erhält Essenswahl und Allergie-Angaben ohne Kontaktdaten. ' +

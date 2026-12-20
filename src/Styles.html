@@ -216,6 +216,28 @@ footer a { color: var(--muted); padding: 8px 0; display: inline-block; }
 footer .org { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
 footer .org img { height: 26px; width: auto; opacity: .85; }
 
+/* Warteliste, Ändern/Stornieren */
+.wl { text-align: left; margin-top: 18px; border-top: 1.5px dashed var(--line); padding-top: 18px; }
+.wl h3 { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 0 0 12px; }
+.success.invite { margin: 18px 0 0; }
+.change-box > summary { list-style: none; cursor: pointer; }
+.change-box > summary::-webkit-details-marker { display: none; }
+.change-box > summary h2 { margin: 0; }
+.change-box > summary h2::after { content: "▾"; font-size: 18px; margin-left: auto; color: var(--muted); }
+.change-box[open] > summary h2 { margin-bottom: 14px; }
+.change-box[open] > summary h2::after { content: "▴"; }
+.change-box h3 { margin: 22px 0 6px; font-size: 17px; }
+.guests.change li { align-items: center; gap: 10px; flex-wrap: wrap; }
+.guests.change form.rename { width: 100%; }
+.guests.change form.rename label { display: block; font-weight: 600; margin-bottom: 6px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.btn.danger { color: var(--bad); border-color: var(--bad); }
+.btn.danger:hover { background: var(--bad-bg); color: var(--bad); }
+
+.bc-frame { width: 100%; height: 520px; border: 1.5px solid var(--line); border-radius: 12px; background: #f3efe9; }
+.bc-test { display: inline-flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 260px; }
+.bc-test input { flex: 1; min-width: 160px; }
+
 /* PayPal */
 .pp-box .hint { margin: 10px 0 0; }
 .pp-msg { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #faf5ec; font-weight: 600; }

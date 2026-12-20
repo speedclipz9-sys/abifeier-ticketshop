@@ -39,3 +39,53 @@ Auf der **Manager-Seite → Bestellungen** auf die Bestellung tippen. Im Sheet g
 - **Shop öffnen/schließen**
 - **Testmodus an/aus:** Vor dem Start ausschalten.
 - **Testbestellungen löschen:** löscht nur Bestellungen, die als Test markiert sind. Zur Sicherheit musst du `LÖSCHEN` eintippen.
+
+## Was automatisch passiert (stündlich)
+- **Zahlungserinnerung:** Ist eine Bestellung nach **10 Tagen** (Einstellung „Erinnerung nach“) noch offen, bekommt der Gast einmal eine freundliche Erinnerung mit den Zahlungsdaten.
+- **Ablauf:**
+  - **2 Tage nach der Zahlungsfrist** (Einstellung „Ablauf nach Fristende“) wird eine unbezahlte Bestellung **abgelaufen**.
+  - Die Plätze sind dann wieder frei, und der Gast bekommt eine Mail.
+  - Kommt das Geld doch noch, kannst du die Bestellung trotzdem **Als bezahlt buchen**, solange Plätze frei sind.
+- **PayPal:** Offene PayPal-Zahlungen werden nachgeprüft. Vor dem Ablauf wird immer noch einmal bei PayPal nachgesehen.
+- **Warteliste:** Abgelaufene Einladungen werden markiert, die Plätze sind wieder frei.
+- **E-Mail-Warteschlange:** Mails, die wegen des Tageslimits warten, gehen raus.
+
+Sofort auslösen: **Manager-Seite → Übersicht → Automatik → Jetzt ausführen**.
+
+## Gäste ändern selbst (Bestellseite)
+Bis zum Beginn der Feier können Gäste auf ihrer Bestellseite unter **„Ändern oder stornieren“**:
+- **ein Ticket umschreiben:**
+  - Das Ticket bekommt einen neuen QR-Code, der alte gilt nicht mehr.
+  - Ist die Bestellung bezahlt, kommen die neuen Tickets per Mail.
+- **die ganze Bestellung stornieren:**
+  - Die Plätze werden frei.
+  - War schon bezahlt, bekommt ihr eine Mail **„Erstattung nötig“** an die Kontakt-E-Mail.
+  - **Bitte zahlt dann selbst zurück** (Bank oder PayPal) und klickt danach bei der Bestellung auf **Als erstattet markieren**.
+  - Das Tool überweist nie Geld.
+
+Gesperrt ist das, sobald ein Ticket der Bestellung eingecheckt ist. Ganz abschalten: Einstellung **„Gäste dürfen selbst stornieren und umschreiben“** = `nein`.
+
+Einzelne Tickets einer Bestellung stornieren geht für Gäste nicht, nur die ganze Bestellung. Das kannst du mit ihnen von Hand klären.
+
+## Warteliste
+Ist alles ausverkauft, können sich Interessierte auf der Startseite in die Warteliste eintragen (Name, E-Mail, Anzahl).
+
+**So rückt jemand nach:**
+1. Ein Platz wird frei, weil jemand storniert oder eine Bestellung abgelaufen ist.
+2. Manager-Seite → **Warteliste** → bei der ersten passenden Person auf **Einladen** tippen.
+3. Die Plätze sind jetzt **48 Stunden** (Einstellung „Warteliste: Reservierung gilt“) nur für diese Person reserviert. Für alle anderen bleibt der Shop ausverkauft.
+4. Die Person bekommt eine Mail mit einem **persönlichen Link** und kann damit ganz normal bestellen.
+5. Bestellt sie nicht rechtzeitig, verfällt die Einladung. Die Plätze sind wieder frei, und du lädst die nächste Person ein.
+
+„Einladen“ geht nur, wenn genug Plätze frei sind.
+
+## Rundmail an alle Gäste
+Manager-Seite → **E-Mail** → **Rundmail an Gäste**:
+1. Empfänger wählen, zum Beispiel alle bezahlten Bestellungen.
+2. Betreff und Text auf Deutsch eintragen. Englisch ist freiwillig, ohne Englisch bekommen englische Gäste den deutschen Text.
+   - `{name}` wird durch den Namen ersetzt, `{code}` durch den Bestellcode.
+3. Auf **1. Vorschau** tippen. Du siehst die Mail und die Zahl der Empfänger.
+4. Auf **2. Testmail an mich** tippen und die Mail im eigenen Postfach ansehen.
+5. Die Zahl der Empfänger eintippen und auf **An alle senden** tippen.
+
+Gmail erlaubt etwa **100 Mails pro Tag**. Was darüber liegt, geht automatisch in den nächsten Stunden und Tagen raus (Warteschlange). Plane Rundmails deshalb ein paar Tage vor dem Termin.

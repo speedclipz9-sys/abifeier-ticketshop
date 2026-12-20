@@ -1,0 +1,122 @@
+<script>
+/* Etappe 6 im Browser: Warteliste (bei „ausverkauft“) und Selbstbedienung
+   auf der Bestellseite (umschreiben, stornieren). */
+(function () {
+  'use strict';
+  window.ShopExt = window.ShopExt || {};
+  function S() { return window.Shop; }
+  function h() { return S().h.apply(null, arguments); }
+  function tr(k, v) { return S().tr(k, v); }
+  function lang() { return S().B.lang === 'en' ? 'en' : 'de'; }
+
+  /* ---------------- Warteliste ---------------- */
+  ShopExt.waitlist = function () {
+    var I = S().B.info || {};
+    var err = h('p', { class: 'formerr', role: 'alert', hidden: true });
+    function input(id, label, type, auto) {
+      var el = h('input', { id: id, type: type, autocomplete: auto, maxlength: type === 'email' ? '254' : '80' });
+      var e = h('p', { class: 'err', id: id + '-err', hidden: true });
+      return { el: el, err: e, node: h('div', { class: 'field' }, h('label', { for: id }, label), el, e) };
+    }
+    var fName = input('wl_name', tr('wlName'), 'text', 'name');
+    var fMail = input('wl_email', tr('wlEmail'), 'email', 'email');
+    var fStudent = input('wl_student', tr('wlStudent'), 'text', 'off');
+    var qtySel = h('select', { id: 'wl_qty' });
+    for (var i = 1; i <= (I.maxQty || 5); i++) qtySel.appendChild(h('option', { value: String(i) }, String(i)));
+    var hp = h('input', { type: 'text', tabindex: '-1', autocomplete: 'off', name: 'website' });
+    var btn = h('button', { type: 'submit', class: 'btn block' }, tr('wlBtn'));
+    var fields = { wl_name: fName, wl_email: fMail };
+    var form = h('form', { class: 'wl', novalidate: true, onsubmit: function (e) {
+      e.preventDefault();
+      err.hidden = true;
+      Object.keys(fields).forEach(function (k) { fields[k].err.hidden = true; fields[k].el.removeAttribute('aria-invalid'); });
+      btn.disabled = true;
+      S().rpc('api_waitlistJoin', { lang: lang(), name: fName.el.value, email: fMail.el.value, qty: Number(qtySel.value), student: fStudent.el.value, website: hp.value }).then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) {
+          var f = r.field && fields[r.field];
+          if (f) { f.err.textContent = r.error; f.err.hidden = false; f.el.setAttribute('aria-invalid', 'true'); f.el.focus(); }
+          else { err.textContent = r.error; err.hidden = false; }
+          return;
+        }
+        form.textContent = '';
+        form.appendChild(h('p', { class: 'success', role: 'status' }, '✓ ' + (r.updated ? tr('wlUpdated') : tr('wlDone', { pos: r.position || '–' }))));
+      }, function () { btn.disabled = false; err.textContent = tr('paypalConn'); err.hidden = false; });
+    } },
+      h('h3', null, tr('wlTitle')),
+      err, fName.node, fMail.node,
+      h('div', { class: 'field' }, h('label', { for: 'wl_qty' }, tr('wlQty')), qtySel),
+      fStudent.node,
+      h('div', { 'aria-hidden': 'true', style: 'position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden' }, hp),
+      btn);
+    return form;
+  };
+
+  /* ---------------- Bestellseite: ändern / stornieren ---------------- */
+  ShopExt.orderActions = function (o, params) {
+    if (o.status === 'cancelled' && o.refund) {
+      return h('section', { class: 'section' }, h('p', null, o.refund === 'done' ? tr('refundDone') : tr('refundPending')));
+    }
+    if (!o.selfService || (o.status !== 'open' && o.status !== 'paid')) return null;
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var list = h('ul', { class: 'guests change' });
+    o.tickets.forEach(function (t) { list.appendChild(ticketRow(o, params, t, msg)); });
+
+    var confirm = h('input', { type: 'checkbox', id: 'cancel_confirm' });
+    var cerr = h('p', { class: 'err', hidden: true, role: 'alert' });
+    var cbtn = h('button', { type: 'button', class: 'btn ghost danger', onclick: function () {
+      cerr.hidden = true;
+      cbtn.disabled = true;
+      S().rpc('api_orderCancel', params.code, params.key, lang(), confirm.checked).then(function (r) {
+        cbtn.disabled = false;
+        if (!r.ok) { cerr.textContent = r.error; cerr.hidden = false; if (r.field === 'cancel_confirm') confirm.focus(); return; }
+        S().showOrder(r.order, { code: params.code, key: params.key }, false);
+        var first = document.querySelector('main .stub-main');
+        if (first) first.appendChild(h('p', { class: 'success', role: 'status', style: 'margin:0' }, r.refund ? tr('cancelDonePaid', { amount: o.amount }) : tr('cancelDoneOpen')));
+      }, function () { cbtn.disabled = false; cerr.textContent = tr('paypalConn'); cerr.hidden = false; });
+    } }, tr('cancelBtn'));
+
+    return h('details', { class: 'section change-box noprint' },
+      h('summary', null, h('h2', null, tr('changeTitle'))),
+      h('p', { class: 'lead' }, tr('changeIntro')),
+      msg, list,
+      h('h3', null, tr('cancelTitle')),
+      h('p', null, o.status === 'paid' ? tr('cancelTextPaid', { amount: o.amount }) : tr('cancelTextOpen')),
+      h('label', { class: 'check', for: 'cancel_confirm' }, confirm, h('span', null, tr('cancelConfirm'))),
+      cerr, cbtn);
+  };
+
+  function ticketRow(o, params, t, msg) {
+    var li = h('li');
+    function show() {
+      li.textContent = '';
+      li.appendChild(h('b', null, t.guest));
+      if (t.checkedIn) { li.appendChild(h('span', null, tr('checkedInNoChange'))); return; }
+      li.appendChild(h('button', { type: 'button', class: 'btn ghost small', onclick: edit }, tr('renameBtn')));
+    }
+    function edit() {
+      li.textContent = '';
+      var id = 'rename_' + t.nr;
+      var inp = h('input', { id: id, type: 'text', autocomplete: 'off', maxlength: '80' });
+      var e = h('p', { class: 'err', hidden: true, role: 'alert' });
+      var save = h('button', { type: 'submit', class: 'btn small' }, tr('renameSave'));
+      li.appendChild(h('form', { class: 'rename', onsubmit: function (ev) {
+        ev.preventDefault(); e.hidden = true; save.disabled = true;
+        S().rpc('api_orderRename', params.code, params.key, lang(), t.nr, inp.value).then(function (r) {
+          save.disabled = false;
+          if (!r.ok) { e.textContent = r.error; e.hidden = false; inp.setAttribute('aria-invalid', 'true'); inp.focus(); return; }
+          S().showOrder(r.order, { code: params.code, key: params.key }, false);
+          var box = document.querySelector('.change-box');
+          if (box) { box.open = true; var m = box.querySelector('.ok-msg'); if (m) m.textContent = r.order.status === 'paid' ? tr('renameDonePaid') : tr('renameDone'); }
+        }, function () { save.disabled = false; e.textContent = tr('paypalConn'); e.hidden = false; });
+      } },
+        h('label', { for: id }, tr('renameLabel') + ' (' + t.guest + ')'), inp, e,
+        h('p', { class: 'hint' }, tr('renameHint')),
+        h('div', { class: 'actions' }, save, h('button', { type: 'button', class: 'btn ghost small', onclick: show }, tr('renameCancel')))));
+      inp.focus();
+    }
+    show();
+    return li;
+  }
+})();
+</script>

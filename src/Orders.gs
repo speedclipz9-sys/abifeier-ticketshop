@@ -3,8 +3,12 @@
 function isTest_(o) { return parseBool_(o.test); }
 function isActive_(o) { return o.status === STATUS_.OPEN || o.status === STATUS_.PAID; }
 
-/** Belegte Tickets im aktuellen Modus (Test oder echt). */
-function availability_(s, orders) {
+/**
+ * Belegte Tickets im aktuellen Modus (Test oder echt). Reservierungen aus der
+ * Warteliste zählen als belegt – außer für die eingeladene Person selbst
+ * (invite = ihr Einladungscode): Für sie ist mineAvailable um ihre Plätze höher.
+ */
+function availability_(s, orders, invite) {
   s = s || getSettings_();
   orders = orders || table_(SHEET_.ORDERS).readAll();
   var test = !!s.test_mode;
@@ -15,8 +19,14 @@ function availability_(s, orders) {
     if (o.status === STATUS_.PAID) paid += q;
     else if (o.status === STATUS_.OPEN) open += q;
   });
-  var available = Math.max(0, s.quota - paid - open);
-  return { quota: s.quota, paid: paid, open: open, taken: paid + open, available: available };
+  var wl = waitlistRows_();
+  var reserved = 0;
+  activeInvites_(s, wl).forEach(function (w) { reserved += Number(w.qty) || 0; });
+  var mine = invite ? findInvite_(s, invite, wl) : null;
+  var available = Math.max(0, s.quota - paid - open - reserved);
+  var out = { quota: s.quota, paid: paid, open: open, reserved: reserved, taken: paid + open, available: available };
+  if (mine) { out.invite = mine; out.mineQty = Number(mine.qty) || 0; out.mineAvailable = Math.max(0, s.quota - paid - open - reserved + out.mineQty); }
+  return out;
 }
 
 function studentList_() {
@@ -105,9 +115,11 @@ function placeOrder_(input) {
     }
     var test = !!s.test_mode;
     var orders = table_(SHEET_.ORDERS).readAll();
-    var av = availability_(s, orders);
-    if (v.qty > av.available) {
-      throw userError_(av.available <= 0 ? 'soldout' : 'not_enough', 'qty', { n: av.available });
+    var av = availability_(s, orders, input.invite);
+    var canHave = av.invite ? av.mineAvailable : av.available;
+    if (input.invite && !av.invite) throw userError_('invite_invalid', 'qty');
+    if (v.qty > canHave) {
+      throw userError_(canHave <= 0 ? 'soldout' : 'not_enough', 'qty', { n: canHave });
     }
     var student = resolveStudent_(v.student);
     var taken = studentTaken_(student, orders, test);
@@ -142,6 +154,7 @@ function placeOrder_(input) {
         allergies: t.allergies, consent: t.consent
       };
     }));
+    if (av.invite) waitlistMarkOrdered_(av.invite, code);
     SpreadsheetApp.flush();
     result = { ok: true, code: code, key: order.key, url: orderUrl_(code, order.key, v.lang) };
     if (submitId) cache.put('sub:' + submitId, JSON.stringify(result), 900);
@@ -196,9 +209,11 @@ function orderView_(o, lang) {
     method: o.method === METHOD_.PAYPAL ? 'paypal' : 'bank',
     student: o.student, name: o.name, email: o.email,
     tickets: tickets.map(function (t) {
-      return { nr: Number(t.nr), guest: t.guest, food: t.food === FOOD_.VEG ? 'veg' : 'all', allergies: t.allergies || '' };
+      return { nr: Number(t.nr), guest: t.guest, food: t.food === FOOD_.VEG ? 'veg' : 'all', allergies: t.allergies || '', checkedIn: t.checkin instanceof Date };
     })
   };
+  view.selfService = selfServiceState_(s, o).allowed && !tickets.some(function (t) { return t.checkin instanceof Date; });
+  if (sk === 'cancelled' && o.paidAt instanceof Date) view.refund = o.refundedAt instanceof Date ? 'done' : 'pending';
   if (sk === 'open') {
     view.bank = bankInfo_(s, o);
     if (s.paypal_mode === 'paypalme' && !isPlaceholder_(s.paypalme_name)) view.paypalMe = paypalMeLink_(s, o);
@@ -224,9 +239,9 @@ function paypalMeLink_(s, o) {
 }
 
 /** Öffentliche Infos für die Startseite. */
-function publicInfo_(lang) {
+function publicInfo_(lang, invite) {
   var s = getSettings_();
-  var av = availability_(s);
+  var av = availability_(s, null, invite);
   var st = saleState_(s);
   return {
     org: s.org_name,
@@ -237,7 +252,9 @@ function publicInfo_(lang) {
     product: lang === 'en' ? s.product_name_en : s.product_name_de,
     productText: lang === 'en' ? s.product_text_en : s.product_text_de,
     price: money_(s.price, lang), priceNum: s.price,
-    quota: av.quota, available: av.available,
+    quota: av.quota, available: av.invite ? av.mineAvailable : av.available,
+    invite: av.invite ? { qty: av.mineQty, until: dateTime_(av.invite.inviteUntil, lang), name: av.invite.name } : null,
+    inviteInvalid: !!(invite && !av.invite),
     open: st.open, reason: st.reason,
     saleStart: s.sale_start ? dateTime_(s.sale_start, lang) : '',
     minQty: s.min_per_order, maxQty: s.max_per_order, maxPerStudent: s.max_per_student,

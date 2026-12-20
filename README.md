@@ -19,7 +19,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 | 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR (Seite, Mail, PDF), Storno/Erstattung/Umschreiben, Exporte | ✅ fertig |
 | 4 | Einlass: Prüfseite mit Team-Code, Einchecken/Rückgängig, Namenssuche, Zähler, Handy-Einrichtung per QR | ✅ fertig |
 | 5 | PayPal: Orders API v2 (Sandbox/Live), Einzug nach Rückkehr, stündliches Nachprüfen, „Bei PayPal prüfen“, PayPal.Me als Alternative | ✅ fertig (gegen nachgebautes PayPal getestet) |
-| 6 | Automatik: Erinnerungen, Ablauf, Warteliste, Storno/Umschreiben durch Gäste | offen |
+| 6 | Automatik: Zahlungserinnerung, Ablauf, Warteliste mit Reservierung, Storno/Umschreiben durch Gäste, Rundmail | ✅ fertig |
 | 7 | Feinschliff: Englisch, Design, Datenschutzseiten, Anleitungen | offen |
 
 ## Aufbau
@@ -39,13 +39,18 @@ src/                 ← wird mit clasp zu Google hochgeladen
   Auth.gs            Admin-/Team-Code, Sperre nach Fehlversuchen
   Checkin.gs         Einlass: Ticket prüfen, einchecken, rückgängig, Suche
   Paypal.gs          PayPal Orders API v2: anlegen, einziehen, nachprüfen (ohne Webhooks)
+  Auto.gs            stündlich: Zahlungserinnerung, Ablauf
+  Waitlist.gs        Warteliste, Einladung mit Platzreservierung
+  SelfService.gs     Gäste stornieren/schreiben um (Bestellseite)
+  Broadcast.gs       Rundmail mit Vorschau und Testversand
+  MailMore2.gs       Mails: Erinnerung, Ablauf, Warteliste, Rundmail, Erstattung (Team)
   Web.gs             doGet und alle öffentlichen api_*-Funktionen
   Setup.gs           setup(), Menü im Sheet, stündliche Automatik
   Legal.gs           Impressum, Datenschutz, Stornoregeln (Entwürfe)
   Store.gs, Util.gs  Tabellenzugriff, Hilfsfunktionen
   QrLib.gs           QR-Code-Bibliothek (qrcode-generator, MIT), mitgeliefert
   Logo.gs            Logo als eingebettetes Bild
-  Index.html, Styles.html, App.html, AppAdmin.html, AppCheckin.html, AppPaypal.html   Webseite (ohne Framework)
+  Index.html, Styles.html, App.html, AppAdmin.html, AppCheckin.html, AppPaypal.html, AppMore.html   Webseite (ohne Framework)
   BankDialog.html    Kontoauszug-Dialog im Sheet
 tests/               automatische Tests mit nachgebauten Google-Diensten und nachgebautem PayPal
 dev/server.js        lokale Vorschau: npm run dev → http://localhost:8080

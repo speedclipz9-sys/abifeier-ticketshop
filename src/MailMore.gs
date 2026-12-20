@@ -3,6 +3,7 @@
 function renderMailMore_(type, o, lang, data, s) {
   var M = function (k, vars) { return t_(lang, 'mail', k, vars); };
   var event = lang === 'en' ? s.event_name_en : s.event_name_de;
+  if (!o && typeof MAIL_NO_ORDER_ !== 'undefined' && MAIL_NO_ORDER_.indexOf(type) >= 0) return renderMailMore2_(type, o, lang, data, s);
   if (!o) throw new Error('Bestellung nicht gefunden für Mail ' + type);
   var testNote = isTest_(o) ? '<p style="background:#fff3c4;padding:10px 12px;border-radius:8px;"><b>' + M('order_received_test') + '</b></p>' : '';
 

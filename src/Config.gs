@@ -7,7 +7,7 @@
  * auf "_". Öffentlich sind nur doGet, die api_*-Funktionen, das Menü und setup.
  */
 
-var APP_VERSION_ = '0.5.0';
+var APP_VERSION_ = '0.6.0';
 var TZ_ = 'Europe/Berlin';
 var PLACEHOLDER_ = '‹BITTE EINTRAGEN›';
 
@@ -50,8 +50,11 @@ COLS_[SHEET_.TICKETS] = [
 COLS_[SHEET_.STUDENTS] = [['name', 'Name'], ['note', 'Notiz']];
 COLS_[SHEET_.WAITLIST] = [
   ['created', 'Zeitpunkt'], ['name', 'Name'], ['email', 'E-Mail'], ['qty', 'Anzahl'],
-  ['student', 'Abiturient/in'], ['lang', 'Sprache'], ['status', 'Status'], ['note', 'Notiz']
+  ['student', 'Abiturient/in'], ['lang', 'Sprache'], ['status', 'Status'], ['note', 'Notiz'],
+  ['invite', 'Einladungscode'], ['inviteUntil', 'Reserviert bis'], ['test', 'Testeintrag']
 ];
+/** Status in der Warteliste */
+var WL_ = { WAITING: 'wartet', INVITED: 'eingeladen', ORDERED: 'bestellt', LAPSED: 'verfallen', REMOVED: 'entfernt' };
 COLS_[SHEET_.QUEUE] = [
   ['created', 'Erstellt'], ['type', 'Typ'], ['to', 'Empfänger'], ['code', 'Bestellcode'],
   ['lang', 'Sprache'], ['data', 'Daten'], ['status', 'Status'], ['tries', 'Versuche'],
@@ -93,6 +96,8 @@ var SETTINGS_DEF_ = [
   ['sale_end', 'Verkaufsende', '', 'datetime', 'sale', 'Leer = kein Ende. Format: TT.MM.JJJJ HH:MM'],
   ['test_mode', 'Testmodus', 'ja', 'bool', 'sale', 'ja = alle Bestellungen sind Testbestellungen und zählen nicht zum echten Kontingent'],
   ['code_prefix', 'Vorsilbe der Bestellcodes', 'ABI27', 'text', 'sale', 'z. B. ABI27 → ABI27-K7QF2'],
+  ['self_service', 'Gäste dürfen selbst stornieren und umschreiben', 'ja', 'bool', 'sale', 'ja = auf der Bestellseite bis zum Beginn der Feier möglich'],
+  ['invite_hours', 'Warteliste: Reservierung gilt (Stunden)', '48', 'int', 'sale', 'So lange sind die Plätze für eine eingeladene Person reserviert.'],
   ['cancel_policy_de', 'Stornoregel (DE)', 'Du kannst deine Bestellung jederzeit bis zur Veranstaltung stornieren und bekommst den vollen Betrag zurück. Statt zu stornieren, kannst du ein Ticket auch auf eine andere Person umschreiben.', 'longtext', 'sale', ''],
   ['cancel_policy_en', 'Stornoregel (EN)', 'You can cancel your order at any time before the event and will receive a full refund. Instead of cancelling, you can also transfer a ticket to another person.', 'longtext', 'sale', ''],
 
@@ -100,7 +105,7 @@ var SETTINGS_DEF_ = [
   ['bank_iban', 'IBAN', PLACEHOLDER_, 'iban', 'bank', ''],
   ['bank_bic', 'BIC (freiwillig)', '', 'text', 'bank', ''],
   ['payment_days', 'Zahlungsfrist (Tage)', '14', 'int', 'bank', ''],
-  ['reminder_days', 'Erinnerung nach (Tagen)', '10', 'int', 'bank', ''],
+  ['reminder_days', 'Erinnerung nach (Tagen)', '10', 'int', 'bank', '0 = keine Erinnerung. Gilt auch für PayPal.'],
   ['expire_grace_days', 'Ablauf nach Fristende (Tage)', '2', 'int', 'bank', 'Danach werden die Tickets wieder frei.'],
 
   ['paypal_mode', 'PayPal', 'aus', 'choice:aus|paypalme|automatisch', 'paypal', 'aus / paypalme (Bestätigung von Hand) / automatisch (Geschäftskonto)'],

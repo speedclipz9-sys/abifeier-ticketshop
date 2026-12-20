@@ -55,7 +55,7 @@
   }
 
   /* ---------- Rahmen mit Reitern ---------- */
-  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['checkin', 'Einlass'], ['mail', 'E-Mail']];
+  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['waitlist', 'Warteliste'], ['checkin', 'Einlass'], ['mail', 'E-Mail']];
   function dashboard(tab) {
     var panel = h('div', { id: 'panel', role: 'tabpanel' }, h('p', { class: 'muted' }, 'Lade …'));
     var tabs = h('div', { class: 'tabs', role: 'tablist' });
@@ -94,6 +94,16 @@
       nodes.push(h('section', { class: 'section' }, h('h2', null, 'Links'),
         h('p', null, 'Shop für Gäste: ', r.shopUrl ? h('a', { href: r.shopUrl, target: '_blank', rel: 'noopener' }, r.shopUrl) : h('b', null, 'fehlt – siehe Einstellungen → Technik')),
         h('p', { class: 'hint' }, 'Version ' + r.version + ' · E-Mails heute noch möglich: ' + r.mailQuota)));
+      var amsg = h('p', { role: 'status', class: 'ok-msg' });
+      nodes.push(h('section', { class: 'section' }, h('h2', null, 'Automatik'),
+        h('p', { class: 'lead' }, 'Läuft von selbst jede Stunde: Zahlungserinnerungen, abgelaufene Bestellungen, PayPal nachprüfen, verfallene Wartelisten-Einladungen, E-Mail-Warteschlange.'),
+        h('button', { type: 'button', class: 'btn ghost small', onclick: function (e) {
+          var b = e.currentTarget; busyBtn(b, true);
+          call('runAuto').then(function (x) {
+            busyBtn(b, false);
+            amsg.textContent = x.ok ? '✓ Erinnert: ' + x.reminded + ' · abgelaufen: ' + x.expired + ' · Einladungen verfallen: ' + x.lapsed : x.error;
+          }, function () { busyBtn(b, false); });
+        } }, 'Jetzt ausführen'), amsg));
       fill(panel, nodes);
     }, function () {});
   };
@@ -364,6 +374,61 @@
     }, function () {});
   };
 
+  /* ---------- Warteliste ---------- */
+  var WL_LABEL = { wartet: 'wartet', eingeladen: 'eingeladen', bestellt: 'hat bestellt', verfallen: 'Einladung verfallen', entfernt: 'entfernt' };
+  RENDER.waitlist = function (panel) {
+    call('waitlist').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var msg = h('p', { role: 'status', class: 'ok-msg' });
+      var showDone = false;
+      var body = h('tbody');
+      function act(label, action, row, question, cls) {
+        return h('button', { type: 'button', class: 'btn small ' + (cls || 'dark'), onclick: function (e) {
+          if (question && !confirm(question)) return;
+          var b = e.currentTarget; busyBtn(b, true);
+          call(action, { row: row }).then(function (x) {
+            busyBtn(b, false);
+            msg.className = x.ok ? 'ok-msg' : 'err';
+            msg.textContent = x.ok ? (action === 'waitlistInvite' ? '✓ Eingeladen, Plätze reserviert bis ' + x.until + '. ' + (x.mailed ? 'E-Mail ist raus.' : 'E-Mail wartet in der Warteschlange.') : '✓ Entfernt.') : x.error;
+            if (x.ok) setTimeout(function () { RENDER.waitlist(panel); }, 1600);
+          }, function () { busyBtn(b, false); });
+        } }, label);
+      }
+      function draw() {
+        body.textContent = '';
+        var pos = 0;
+        r.entries.forEach(function (w) {
+          var active = w.status === 'wartet' || w.status === 'eingeladen' || w.status === 'verfallen';
+          if (w.status === 'wartet') pos++;
+          if (!active && !showDone) return;
+          var actions = h('div', { class: 'actions' });
+          if (active) {
+            actions.appendChild(act(w.status === 'wartet' ? 'Einladen' : 'Erneut einladen', 'waitlistInvite', w.row,
+              w.name + ' einladen? ' + w.qty + ' Ticket(s) werden für ' + r.inviteHours + ' Stunden reserviert, und ' + w.email + ' bekommt eine E-Mail mit persönlichem Bestell-Link.'));
+            actions.appendChild(act('Entfernen', 'waitlistRemove', w.row, w.name + ' von der Warteliste entfernen?', 'ghost'));
+          }
+          body.appendChild(h('tr', null,
+            h('td', null, w.status === 'wartet' ? h('b', null, String(pos)) : '–'),
+            h('td', null, h('b', null, w.name), h('br'), h('span', { class: 'muted' }, w.email), w.student ? h('br') : null, w.student ? h('span', { class: 'muted' }, 'für ' + w.student) : null),
+            h('td', null, String(w.qty)),
+            h('td', null, WL_LABEL[w.status] || w.status, w.until && w.status === 'eingeladen' ? h('br') : null, w.until && w.status === 'eingeladen' ? h('span', { class: 'muted' }, 'bis ' + w.until) : null, h('br'), h('span', { class: 'muted' }, w.created)),
+            h('td', null, actions)));
+        });
+        if (!body.firstChild) body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'muted' }, 'Niemand auf der Warteliste.')));
+      }
+      draw();
+      fill(panel, [
+        h('section', { class: 'section' }, h('h2', null, 'Warteliste' + (r.test ? ' (Test)' : '')),
+          h('div', { class: 'stats' }, stat(r.available, 'Plätze frei'), stat(r.reserved, 'reserviert für Eingeladene'),
+            stat(r.entries.filter(function (w) { return w.status === 'wartet'; }).length, 'warten')),
+          h('p', { class: 'lead' }, 'So rückt jemand nach: Wird ein Platz frei (Storno oder abgelaufene Bestellung), auf „Einladen“ tippen. Die Plätze sind dann ' + r.inviteHours + ' Stunden nur für diese Person reserviert. Bestellt sie nicht, verfällt die Einladung, und du lädst die nächste Person ein.'),
+          msg,
+          h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', onchange: function (e) { showDone = e.target.checked; draw(); } }), 'auch erledigte Einträge zeigen'),
+          h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Nr.'), h('th', null, 'Name'), h('th', null, 'Anz.'), h('th', null, 'Status'), h('th', null, ''))), body)))
+      ]);
+    }, function () {});
+  };
+
   /* ---------- Einlass ---------- */
   RENDER.checkin = function (panel) {
     call('checkinInfo').then(function (r) {
@@ -395,6 +460,7 @@
     var btn = h('button', { type: 'submit', class: 'btn' }, 'Testmail senden');
     var qmsg = h('p', { role: 'status', class: 'ok-msg' });
     fill(panel, [
+      broadcastSection(),
       h('form', { class: 'section', onsubmit: function (e) {
         e.preventDefault(); busyBtn(btn, true, 'Sende …');
         call('testMail', { to: to.value }).then(function (r) {
@@ -410,6 +476,74 @@
         } }, 'Jetzt senden'), qmsg)
     ]);
   };
+
+  /* ---------- Rundmail ---------- */
+  function broadcastSection() {
+    var aud = h('select', { id: 'bcaud' },
+      h('option', { value: 'paid' }, 'Alle bezahlten Bestellungen'),
+      h('option', { value: 'open' }, 'Alle offenen (noch nicht bezahlten) Bestellungen'),
+      h('option', { value: 'active' }, 'Alle offenen und bezahlten Bestellungen'));
+    var sDe = h('input', { id: 'bcsde', type: 'text', maxlength: '150' });
+    var tDe = h('textarea', { id: 'bctde', rows: '8', maxlength: '5000' });
+    var sEn = h('input', { id: 'bcsen', type: 'text', maxlength: '150' });
+    var tEn = h('textarea', { id: 'bcten', rows: '6', maxlength: '5000' });
+    var testTo = h('input', { id: 'bcto', type: 'email', autocomplete: 'email' });
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var preview = h('div', { class: 'bc-preview' });
+    var sendBox = h('div');
+    function payload(extra) {
+      return Object.assign({ audience: aud.value, subjectDe: sDe.value, textDe: tDe.value, subjectEn: sEn.value, textEn: tEn.value }, extra || {});
+    }
+    function frameOf(html, label) {
+      var f = h('iframe', { title: label, sandbox: '', class: 'bc-frame' });
+      f.srcdoc = html;
+      return h('div', null, h('p', { class: 'hint' }, label), f);
+    }
+    function doPreview(e) {
+      var b = e.currentTarget; busyBtn(b, true); msg.textContent = ''; sendBox.textContent = '';
+      call('broadcastPreview', payload()).then(function (r) {
+        busyBtn(b, false);
+        preview.textContent = '';
+        if (!r.ok) { msg.className = 'err'; msg.textContent = r.error; return; }
+        preview.appendChild(h('p', null, h('b', null, r.count + ' Empfänger'), ' (' + r.audience + (r.test ? ', Testmodus: nur Testbestellungen' : '') + '), davon ' + r.countEn + ' auf Englisch.' +
+          (r.count > r.quota ? ' Heute sind noch ' + r.quota + ' Mails möglich – der Rest geht automatisch in den nächsten Tagen raus.' : '')));
+        preview.appendChild(frameOf(r.htmlDe, 'Vorschau Deutsch – Betreff: ' + r.subjectDe));
+        if (r.countEn) preview.appendChild(frameOf(r.htmlEn, 'Vorschau Englisch – Betreff: ' + r.subjectEn + (tEn.value.trim() ? '' : ' (kein englischer Text → Gäste bekommen den deutschen)')));
+        if (!r.count) return;
+        var conf = h('input', { id: 'bcconf', type: 'text', inputmode: 'numeric', autocomplete: 'off', style: 'max-width:140px' });
+        var sbtn = h('button', { type: 'button', class: 'btn', onclick: function () {
+          busyBtn(sbtn, true, 'Sende …');
+          call('broadcastSend', payload({ confirmCount: conf.value })).then(function (x) {
+            busyBtn(sbtn, false, 'An alle senden');
+            msg.className = x.ok ? 'ok-msg' : 'err';
+            msg.textContent = x.ok ? '✓ ' + x.sent + ' Mail(s) verschickt' + (x.waiting ? ', ' + x.waiting + ' warten in der Warteschlange (gehen stündlich raus).' : '.') : x.error;
+            if (x.ok) sendBox.textContent = '';
+          }, function () { busyBtn(sbtn, false, 'An alle senden'); });
+        } }, 'An alle senden');
+        sendBox.appendChild(h('div', { class: 'field' }, h('label', { for: 'bcconf' }, 'Zur Sicherheit: Zahl der Empfänger (' + r.count + ') eintippen'), conf));
+        sendBox.appendChild(sbtn);
+      }, function () { busyBtn(b, false); });
+    }
+    return h('section', { class: 'section' },
+      h('h2', null, 'Rundmail an Gäste'),
+      h('p', { class: 'lead' }, 'Zum Beispiel Infos zum Abend (Einlass, Garderobe, Anfahrt). Jede Bestellung bekommt eine Mail in ihrer Sprache, mit Link zu ihren Tickets. Platzhalter: {name} = Name der bestellenden Person, {code} = Bestellcode. Absätze mit einer Leerzeile trennen.'),
+      h('div', { class: 'field' }, h('label', { for: 'bcaud' }, 'An wen?'), aud),
+      h('div', { class: 'field' }, h('label', { for: 'bcsde' }, 'Betreff (Deutsch)'), sDe),
+      h('div', { class: 'field' }, h('label', { for: 'bctde' }, 'Text (Deutsch)'), tDe),
+      h('div', { class: 'field' }, h('label', { for: 'bcsen' }, 'Betreff (Englisch, freiwillig)'), sEn),
+      h('div', { class: 'field' }, h('label', { for: 'bcten' }, 'Text (Englisch, freiwillig)'), tEn),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn dark', onclick: doPreview }, '1. Vorschau'),
+        h('span', { class: 'bc-test' }, h('label', { for: 'bcto', class: 'sr' }, 'Test-Adresse'), testTo,
+          h('button', { type: 'button', class: 'btn ghost', onclick: function (e) {
+            var b = e.currentTarget; busyBtn(b, true);
+            call('broadcastTest', payload({ to: testTo.value })).then(function (x) {
+              busyBtn(b, false); msg.className = x.ok ? 'ok-msg' : 'err';
+              msg.textContent = x.ok ? '✓ Testmail an ' + testTo.value + ' gesendet.' : x.error;
+            }, function () { busyBtn(b, false); });
+          } }, '2. Testmail an mich'))),
+      msg, preview, sendBox);
+  }
 
   ShopExt.views.admin = function () {
     var st = S().storage();

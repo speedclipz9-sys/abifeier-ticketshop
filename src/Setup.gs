@@ -67,7 +67,7 @@ function ensureSheet_(ss, name) {
     var c = cols.filter(function (x) { return x[0] === k; })[0];
     if (c) sh.getRange(1, header.indexOf(c[1]) + 1, Math.max(sh.getMaxRows(), 2), 1).setNumberFormat('@');
   });
-  ['created', 'due', 'paidAt', 'remindedAt', 'refundedAt', 'checkin', 'ts', 'sentAt'].forEach(function (k) {
+  ['created', 'due', 'paidAt', 'remindedAt', 'refundedAt', 'checkin', 'ts', 'sentAt', 'inviteUntil'].forEach(function (k) {
     var c = cols.filter(function (x) { return x[0] === k; })[0];
     if (c) sh.getRange(2, header.indexOf(c[1]) + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('dd.MM.yyyy HH:mm');
   });

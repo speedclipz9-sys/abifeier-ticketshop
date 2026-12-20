@@ -130,7 +130,7 @@
         h('div', { class: 'price' }, I.price, h('small', null, tr('perPerson'))),
         h('div', { class: 'meter' },
           h('div', { class: 'meter-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(I.quota), 'aria-valuenow': String(I.quota - I.available), 'aria-label': tr('left', { n: I.available, q: I.quota }) }, h('span', { style: 'width:' + pct + '%' })),
-          h('p', null, I.available > 0 ? h('b', null, few ? tr('leftFew', { n: I.available }) : tr('left', { n: I.available, q: I.quota })) : h('b', null, tr('soldoutTitle')))),
+          h('p', null, I.available > 0 ? h('b', null, few ? tr(I.available === 1 ? 'leftOne' : 'leftFew', { n: I.available }) : tr('left', { n: I.available, q: I.quota })) : h('b', null, tr('soldoutTitle')))),
         I.open && I.available > 0 ? h('a', { class: 'btn block', href: '#bestellen', target: '_self', onclick: function (e) { e.preventDefault(); var f = $('#bestellen'); f.scrollIntoView({ behavior: 'smooth' }); setTimeout(function () { var i = $('#student'); if (i) i.focus({ preventScroll: true }); }, 450); } }, tr('orderCta')) : null));
   }
   function closedNotice() {
@@ -149,6 +149,8 @@
   function viewShop() {
     var nodes = [stage({ subtitle: I.date + ' · ' + I.venue })];
     var main = h('main', { class: 'wrap', id: 'main' }, stub());
+    if (I.invite) main.appendChild(h('p', { class: 'success invite', role: 'status' }, '★ ' + tr('inviteBanner', { qty: I.invite.qty, until: I.invite.until })));
+    if (I.inviteInvalid) main.appendChild(h('p', { class: 'formerr', role: 'status' }, tr('inviteInvalid', { email: I.contactEmail })));
     if (!I.open) main.appendChild(closedNotice());
     else if (I.available <= 0) main.appendChild(soldoutNotice());
     else main.appendChild(orderForm());
@@ -417,14 +419,14 @@
         lang: L, student: S.student, qty: S.qty,
         tickets: S.tickets.map(function (t) { return { guest: t.guest, food: t.food, allergies: t.allergies, consent: !!t.consent }; }),
         name: S.name, email: S.email, email2: S.email2, phone: S.phone, billName: S.billName, billAddress: S.billAddress,
-        method: S.method, website: S.website, submitId: S.submitId
+        method: S.method, website: S.website, submitId: S.submitId, invite: (B.params && B.params.invite) || ''
       };
       rpc('api_placeOrder', payload).then(function (r) {
         if (!r || !r.ok) {
           busy = false; submitBtn.disabled = false; submitBtn.textContent = tr('submit');
           if (r && r.field && document.querySelector('[data-field="' + r.field + '"]')) showErrs([{ field: r.field, msg: r.error }]);
           else showErrs([{ field: '_', msg: (r && r.error) || tr('fixErrors') }]);
-          if (r && (r.code === 'soldout' || r.code === 'not_enough')) rpc('api_info', L).then(function (x) { if (x && x.ok) { I = x.info; updateQty(); } });
+          if (r && (r.code === 'soldout' || r.code === 'not_enough')) rpc('api_info', L, (B.params && B.params.invite) || '').then(function (x) { if (x && x.ok) { I = x.info; updateQty(); } });
           return;
         }
         document.body.classList.remove('has-bar');
