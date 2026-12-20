@@ -3,3 +3,4 @@ node_modules/
 .clasprc.json
 *.local.*
 dev/data/
+dist/
