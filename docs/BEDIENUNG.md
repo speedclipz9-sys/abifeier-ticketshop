@@ -26,6 +26,7 @@ Gebucht wird nur, was du bestätigst. Ausgehende Zahlungen (Minusbeträge) werde
 ## Einzelne Bestellung bearbeiten
 Auf der **Manager-Seite → Bestellungen** auf die Bestellung tippen. Im Sheet geht es auch: Zeile markieren und dann Menü **Markierte Bestellung**.
 - **Als bezahlt buchen:** z. B. bei PayPal.Me oder Barzahlung. Der Gast bekommt die Tickets per E-Mail.
+- **Bei PayPal prüfen** (nur bei PayPal „automatisch“): fragt PayPal sofort, ob das Geld da ist, und bucht dann. Normalerweise passiert das von selbst – direkt nach der Zahlung oder spätestens im stündlichen Automatik-Lauf.
 - **Stornieren:** Die Plätze werden frei, und der Gast bekommt eine E-Mail. War die Bestellung schon bezahlt, erstattest du das Geld **selbst** bei Bank oder PayPal und klickst danach auf **Als erstattet markieren**.
 - **Tickets erneut senden:** wenn jemand die Mail nicht findet.
 - **Name ändern** (Umschreiben auf eine andere Person): Das Ticket bekommt einen **neuen QR-Code**, der alte gilt dann nicht mehr. Die neuen Tickets gehen automatisch per E-Mail raus.

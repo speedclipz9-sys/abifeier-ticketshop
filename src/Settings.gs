@@ -120,7 +120,7 @@ function paymentMethods_(s) {
   s = s || getSettings_();
   var m = ['bank'];
   if (s.paypal_mode === 'paypalme' && !isPlaceholder_(s.paypalme_name)) m.push('paypal');
-  if (s.paypal_mode === 'automatisch' && paypalConfigured_()) m.push('paypal');
+  if (paypalApiUsable_(s, null)) m.push('paypal');
   return m;
 }
 

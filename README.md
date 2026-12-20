@@ -18,7 +18,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 | 2 | Bestellformular, Prüfung, Speicherung, Bestellseite, E-Mail „Bestellung eingegangen“ | ✅ fertig |
 | 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR (Seite, Mail, PDF), Storno/Erstattung/Umschreiben, Exporte | ✅ fertig |
 | 4 | Einlass: Prüfseite mit Team-Code, Einchecken/Rückgängig, Namenssuche, Zähler, Handy-Einrichtung per QR | ✅ fertig |
-| 5 | PayPal (Sandbox, dann live) | offen |
+| 5 | PayPal: Orders API v2 (Sandbox/Live), Einzug nach Rückkehr, stündliches Nachprüfen, „Bei PayPal prüfen“, PayPal.Me als Alternative | ✅ fertig (gegen nachgebautes PayPal getestet) |
 | 6 | Automatik: Erinnerungen, Ablauf, Warteliste, Storno/Umschreiben durch Gäste | offen |
 | 7 | Feinschliff: Englisch, Design, Datenschutzseiten, Anleitungen | offen |
 
@@ -38,15 +38,16 @@ src/                 ← wird mit clasp zu Google hochgeladen
   Admin.gs           Manager-Seite (Übersicht, Einstellungen, Abiturientenliste)
   Auth.gs            Admin-/Team-Code, Sperre nach Fehlversuchen
   Checkin.gs         Einlass: Ticket prüfen, einchecken, rückgängig, Suche
+  Paypal.gs          PayPal Orders API v2: anlegen, einziehen, nachprüfen (ohne Webhooks)
   Web.gs             doGet und alle öffentlichen api_*-Funktionen
   Setup.gs           setup(), Menü im Sheet, stündliche Automatik
   Legal.gs           Impressum, Datenschutz, Stornoregeln (Entwürfe)
   Store.gs, Util.gs  Tabellenzugriff, Hilfsfunktionen
   QrLib.gs           QR-Code-Bibliothek (qrcode-generator, MIT), mitgeliefert
   Logo.gs            Logo als eingebettetes Bild
-  Index.html, Styles.html, App.html, AppAdmin.html, AppCheckin.html   Webseite (ohne Framework)
+  Index.html, Styles.html, App.html, AppAdmin.html, AppCheckin.html, AppPaypal.html   Webseite (ohne Framework)
   BankDialog.html    Kontoauszug-Dialog im Sheet
-tests/               automatische Tests mit nachgebauten Google-Diensten
+tests/               automatische Tests mit nachgebauten Google-Diensten und nachgebautem PayPal
 dev/server.js        lokale Vorschau: npm run dev → http://localhost:8080
 docs/                Anleitungen
 ```
@@ -59,6 +60,7 @@ docs/                Anleitungen
 - Die Webseite setzt Gasteingaben nur als Text ein (`textContent`), E-Mails escapen alles.
 - Bestellseiten öffnen sich nur mit Code **und** geheimem 24-stelligem Schlüssel.
 - Die Einlass-Seite zeigt ohne Team-Anmeldung keine Ticketdaten. Wer als Gast den eigenen QR-Code scannt, sieht nur „Nur für das Einlass-Team“.
+- PayPal: Der Betrag kommt immer aus dem Sheet. Gebucht wird nur, wenn PayPal „COMPLETED“ meldet und Betrag, Währung und Bestellcode stimmen. Doppelte Aufrufe sind harmlos (PayPal-Request-Id, ORDER_ALREADY_CAPTURED). Sandbox-PayPal sehen nur Testbestellungen.
 - Geheimnisse (Admin-/Team-Code, PayPal-Zugangsdaten) liegen nur in den Script Properties.
 
 ## Entwickeln & testen

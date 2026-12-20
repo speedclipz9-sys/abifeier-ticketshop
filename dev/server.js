@@ -6,6 +6,7 @@
 'use strict';
 const http = require('http');
 const { createEnv } = require('../tests/gasmock');
+const { createFakePaypal } = require('../tests/fakepaypal');
 
 const PORT = Number(process.env.PORT || 8080);
 const env = createEnv({ url: 'http://localhost:' + PORT + '/' });
@@ -14,6 +15,11 @@ env.run('setup');
 env.ctx.saveSettings_({
   bank_holder: 'Abi-Komitee Phorms 2027 (Test)', bank_iban: 'DE89 3704 0044 0532 0130 00'
 }, 'Dev');
+// Nachgebautes PayPal (Sandbox-Ersatz): Freigabe-Seite unter /__paypal
+const pp = createFakePaypal({ approveBase: 'http://localhost:' + PORT + '/__paypal' });
+env.state.fetchHandler = pp.handler;
+env.ctx.saveSettings_({ paypal_mode: 'automatisch' }, 'Dev');
+env.ctx.adminSavePaypal_({ clientId: pp.st.clientId, secret: pp.st.secret });
 env.ctx.adminSaveStudents_(['Ali Ibrahim', 'Sophie Müller', 'Max Mustermann'].join('\n'));
 env.ctx.clearSettingsCache_();
 if (process.env.DEV_ADMIN_CODE) env.state.props.ADMIN_CODE = process.env.DEV_ADMIN_CODE;
@@ -68,6 +74,19 @@ http.createServer((req, res) => {
     }
     res.end(html);
     return;
+  }
+  if (u.pathname === '/__paypal') {
+    const id = u.searchParams.get('token');
+    const o = pp.st.orders[id];
+    if (o && u.searchParams.get('do') === 'pay') { res.writeHead(302, { Location: pp.approve(id) }); return res.end(); }
+    res.writeHead(o ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (!o) return res.end('unbekannt');
+    const amount = o.purchase_units[0].amount.value;
+    return res.end('<!doctype html><meta name=viewport content="width=device-width"><body style="font:16px system-ui;max-width:420px;margin:40px auto;padding:0 16px">' +
+      '<p style="background:#ffe58a;padding:8px">NACHGEBAUTES PAYPAL – nur lokale Vorschau</p><h1 style="color:#003087">PayPal</h1>' +
+      '<p>' + o.purchase_units[0].description + '</p><p style="font-size:28px"><b>' + amount + ' EUR</b></p>' +
+      '<p><a id=pay href="/__paypal?token=' + id + '&do=pay" style="display:block;background:#0070ba;color:#fff;text-align:center;padding:14px;border-radius:24px;text-decoration:none">Jetzt bezahlen</a></p>' +
+      '<p><a id=cancel href="' + pp.cancelUrl(id) + '">Abbrechen und zurück</a></p></body>');
   }
   if (u.pathname !== '/') { res.writeHead(404); res.end(); return; }
   const parameter = Object.fromEntries(u.searchParams.entries());

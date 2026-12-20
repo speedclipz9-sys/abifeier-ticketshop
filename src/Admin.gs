@@ -10,6 +10,8 @@ var ADMIN_ACTIONS_ = {
   students: function () { return adminStudents_(); },
   saveStudents: function (p) { return adminSaveStudents_(p.text); },
   savePaypal: function (p) { return adminSavePaypal_(p); },
+  paypalTest: function () { return adminPaypalTest_(); },
+  paypalCheck: function (p) { return adminPaypalCheck_(p.code); },
   orders: function () { return adminOrders_(); },
   testMail: function (p) { return adminTestMail_(p.to); },
   processQueue: function () { return { ok: true, sent: processMailQueue_() }; },
@@ -82,6 +84,8 @@ function adminOverview_() {
   if (!shopUrl_()) warnings.push('Shop-Link fehlt (Einstellungen → Technik).');
   if (!studentList_().length) warnings.push('Die Abiturientenliste ist leer – jeder eingegebene Name wird akzeptiert.');
   if (s.paypal_mode === 'automatisch' && !paypalConfigured_()) warnings.push('PayPal automatisch ist gewählt, aber Client-ID/Secret fehlen.');
+  if (s.paypal_mode === 'automatisch' && paypalConfigured_() && s.paypal_env !== 'live' && !s.test_mode) warnings.push('PayPal steht noch auf „sandbox“ (Test). Echte Gäste sehen PayPal deshalb nicht. Für den Verkauf: Live-Zugangsdaten eintragen und PayPal-Umgebung auf „live“ stellen.');
+  if (s.paypal_mode === 'automatisch' && s.paypal_env === 'live' && s.test_mode) warnings.push('Achtung: PayPal steht auf „live“ – auch Testbestellungen mit PayPal kosten echtes Geld.');
   var av = availability_(s, orders);
   return {
     ok: true,

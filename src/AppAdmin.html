@@ -172,6 +172,15 @@
       }
       var actions = h('div', { class: 'actions' });
       if (o.status === 'offen' || o.status === 'abgelaufen') actions.appendChild(act('Als bezahlt buchen', 'markPaid', null, o.code + ': Zahlung über ' + o.amount + ' wirklich eingegangen? Der Gast bekommt dann die Tickets.', ''));
+      if (o.ppOrderId && o.status !== 'bezahlt') actions.appendChild(h('button', { type: 'button', class: 'btn small paypal', onclick: function (e) {
+        var b = e.currentTarget; busyBtn(b, true);
+        call('paypalCheck', { code: o.code }).then(function (x) {
+          busyBtn(b, false);
+          msg.className = x.ok && x.state !== 'error' && x.state !== 'mismatch' ? 'ok-msg' : 'err';
+          msg.textContent = x.ok ? 'PayPal: ' + x.message : x.error;
+          if (x.state === 'paid') setTimeout(refresh, 1500);
+        }, function () { busyBtn(b, false); });
+      } }, 'Bei PayPal prüfen'));
       if (o.status === 'bezahlt') actions.appendChild(act('Tickets erneut senden', 'resend', null, 'Tickets erneut an ' + o.email + ' senden?'));
       if (o.status !== 'storniert') actions.appendChild(act('Stornieren', 'cancel', null, o.code + ' stornieren? Der Gast bekommt eine E-Mail' + (o.status === 'bezahlt' ? ', und du musst ' + o.amount + ' selbst erstatten.' : '.'), 'ghost'));
       if (o.status === 'storniert' && o.paidAt && !o.refundedAt) actions.appendChild(act('Als erstattet markieren', 'refunded', null, 'Hast du ' + o.amount + ' schon zurücküberwiesen? (Das Tool überweist nichts.)'));
@@ -309,11 +318,18 @@
       }, function () { busyBtn(btn, false, 'Zugangsdaten speichern'); });
     } },
       h('h2', null, 'PayPal-Zugangsdaten (nur für „automatisch“)'),
-      h('p', { class: 'lead' }, 'Werden nur in den geschützten Skript-Eigenschaften gespeichert – nicht im Sheet und nicht im Code. Nach dem Speichern sind sie hier nicht mehr lesbar.'),
+      h('p', { class: 'lead' }, 'Werden nur in den geschützten Skript-Eigenschaften gespeichert – nicht im Sheet und nicht im Code. Nach dem Speichern sind sie hier nicht mehr lesbar. Sandbox- und Live-Zugangsdaten sind verschieden: Beim Wechsel auf „live“ hier die Live-Daten eintragen. Wie du sie bekommst: Anleitung EINRICHTEN.md, Teil C.'),
       state,
       h('div', { class: 'field' }, h('label', { for: 'ppid' }, 'Client-ID'), id),
       h('div', { class: 'field' }, h('label', { for: 'ppsec' }, 'Secret'), sec),
       btn, ' ',
+      h('button', { type: 'button', class: 'btn ghost', onclick: function (e) {
+        var b = e.currentTarget; busyBtn(b, true); msg.textContent = '';
+        call('paypalTest').then(function (x) {
+          busyBtn(b, false);
+          msg.className = x.ok ? 'ok-msg' : 'err'; msg.textContent = x.ok ? '✓ ' + x.message : x.error;
+        }, function () { busyBtn(b, false); });
+      } }, 'Verbindung testen'), ' ',
       h('button', { type: 'button', class: 'btn ghost', onclick: function () {
         if (!confirm('PayPal-Zugangsdaten wirklich löschen?')) return;
         call('savePaypal', { clear: true }).then(function () { state.textContent = 'Noch keine Zugangsdaten hinterlegt.'; });

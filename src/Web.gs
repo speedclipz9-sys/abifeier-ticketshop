@@ -53,7 +53,7 @@ function buildBoot_(view, lang, p) {
   if (view === 'order') {
     var o = findOrderWithKey_(p.code, p.key);
     boot.order = o ? orderView_(o, lang) : null;
-    boot.params = { code: String(p.code || '').slice(0, 20), key: String(p.key || '').slice(0, 40) };
+    boot.params = { code: String(p.code || '').slice(0, 20), key: String(p.key || '').slice(0, 40), pp: p.pp === 'return' || p.pp === 'cancel' ? p.pp : '' };
   }
   if (view === 'imprint' || view === 'privacy' || view === 'terms') boot.legalHtml = legalHtml_(view, lang);
   if (view === 'checkin') boot.params = { ticket: String(p.ticket || '').replace(/[^A-Z0-9]/gi, '').slice(0, 24) };

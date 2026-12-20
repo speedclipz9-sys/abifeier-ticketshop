@@ -124,9 +124,10 @@ function ensureTriggers_() {
   if (!has) ScriptApp.newTrigger('cronHourly').timeBased().everyHours(1).create();
 }
 
-/** Stündlicher Automatik-Lauf: Mail-Warteschlange (später auch Erinnerungen/Ablauf). */
+/** Stündlicher Automatik-Lauf: Mail-Warteschlange, PayPal nachprüfen (später auch Erinnerungen/Ablauf). */
 function cronHourly() {
   try { processMailQueue_(); } catch (e) { log_('Fehler Automatik', '', String(e), 'System'); }
+  try { paypalSweep_(); } catch (e1) { log_('Fehler Automatik', '', 'PayPal: ' + e1, 'System'); }
   if (typeof cronMore_ === 'function') {
     try { cronMore_(); } catch (e2) { log_('Fehler Automatik', '', String(e2), 'System'); }
   }

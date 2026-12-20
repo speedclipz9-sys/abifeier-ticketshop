@@ -1,0 +1,62 @@
+<script>
+/* PayPal „automatisch“ auf der Bestellseite.
+   Apps Script läuft in einem iframe: eine automatische Weiterleitung zu PayPal
+   wird oft blockiert. Deshalb bereitet die Seite den PayPal-Link vor und zeigt
+   ihn als normalen Button (Link mit target=_top), den der Gast selbst antippt. */
+(function () {
+  'use strict';
+  window.ShopExt = window.ShopExt || {};
+  function S() { return window.Shop; }
+  function h() { return S().h.apply(null, arguments); }
+  function tr(k, v) { return S().tr(k, v); }
+
+  ShopExt.paypalButton = function (o, params) {
+    var box = h('div', { class: 'pp-box' });
+    var msg = h('p', { class: 'pp-msg', role: 'status', 'aria-live': 'polite' });
+    var slot = h('div');
+    box.appendChild(h('p', null, tr('paypalApiText')));
+    box.appendChild(msg);
+    box.appendChild(slot);
+    box.appendChild(h('p', { class: 'hint' }, tr('paypalNoFee')));
+
+    function say(text, cls) { msg.textContent = text || ''; msg.className = 'pp-msg' + (cls ? ' ' + cls : ''); msg.hidden = !text; }
+    function retryBtn() {
+      slot.textContent = '';
+      slot.appendChild(h('button', { type: 'button', class: 'btn ghost block', onclick: prepare }, tr('paypalAgain')));
+    }
+    function prepare() {
+      slot.textContent = '';
+      var wait = h('button', { type: 'button', class: 'btn paypal block', disabled: true }, tr('paypalOpening'));
+      slot.appendChild(wait);
+      S().rpc('api_paypalStart', params.code, params.key, S().B.lang).then(function (r) {
+        slot.textContent = '';
+        if (!r.ok) { say(r.error, 'bad'); retryBtn(); return; }
+        if (r.paid || r.capture) { check(); return; }
+        slot.appendChild(h('a', { class: 'btn paypal block', href: r.approveUrl, target: '_top', rel: 'noopener' }, tr('paypalApiBtn', { amount: o.amount })));
+      }, function () { slot.textContent = ''; say(tr('paypalConn'), 'bad'); retryBtn(); });
+    }
+    function check() {
+      slot.textContent = '';
+      say(tr('paypalChecking'));
+      slot.appendChild(h('div', { class: 'spinner', 'aria-hidden': 'true' }));
+      S().rpc('api_paypalCapture', params.code, params.key, S().B.lang).then(function (r) {
+        slot.textContent = '';
+        if (!r.ok) { say(r.error, 'bad'); retryBtn(); return; }
+        if (r.state === 'paid') { S().showOrder(r.order, { code: params.code, key: params.key }, false); return; }
+        if (r.state === 'pending') { say(tr('paypalPending'), 'info'); return; }
+        if (r.state === 'mismatch') { say(tr('paypalMismatch'), 'bad'); return; }
+        if (r.state === 'declined') { say(tr('paypalDeclined'), 'bad'); prepare(); return; }
+        if (r.state === 'notApproved') { say(tr('paypalNotApproved'), 'info'); prepare(); return; }
+        say(''); prepare();
+      }, function () { slot.textContent = ''; say(tr('paypalPending'), 'info'); retryBtn(); });
+    }
+
+    if (params.pp === 'return') check();
+    else {
+      if (params.pp === 'cancel') say(tr('paypalCancelled'), 'info'); else say('');
+      prepare();
+    }
+    return box;
+  };
+})();
+</script>

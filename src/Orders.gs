@@ -202,7 +202,7 @@ function orderView_(o, lang) {
   if (sk === 'open') {
     view.bank = bankInfo_(s, o);
     if (s.paypal_mode === 'paypalme' && !isPlaceholder_(s.paypalme_name)) view.paypalMe = paypalMeLink_(s, o);
-    if (s.paypal_mode === 'automatisch') view.paypalApi = true;
+    if (paypalApiUsable_(s, o)) view.paypalApi = true;
   }
   if (sk === 'paid' && typeof ticketViews_ === 'function') view.tickets = ticketViews_(o, tickets, lang);
   return view;

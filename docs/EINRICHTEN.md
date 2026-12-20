@@ -129,9 +129,76 @@ Der Shop startet im **Testmodus** (gelbes Banner). Bestell über den Shop-Link e
 
 ---
 
-## Teil C – PayPal (folgt in Etappe 5)
-- **Ohne Geschäftskonto:** Einstellung „PayPal“ = `paypalme` und den PayPal.Me-Namen eintragen. Das Orga-Team bestätigt Zahlungen von Hand.
-- **Mit Geschäftskonto (automatisch):** Client-ID und Secret auf der **Manager-Seite → Einstellungen → PayPal-Zugangsdaten** eintragen. Sie werden nur in den geschützten Skript-Eigenschaften gespeichert, nicht im Sheet. Die genaue Anleitung kommt mit Etappe 5.
+## Teil C – PayPal
+
+Es gibt drei Möglichkeiten. Du stellst sie im **Blatt Einstellungen** (oder auf der Manager-Seite unter **Einstellungen → PayPal**) bei **„PayPal“** ein:
+
+| Wert | Was passiert | Was du brauchst |
+|---|---|---|
+| `aus` | Nur Überweisung | nichts |
+| `paypalme` | Gäste bekommen einen PayPal.Me-Link mit dem richtigen Betrag. Ihr bucht die Zahlung **von Hand** als bezahlt. | ein PayPal-Konto mit PayPal.Me-Namen |
+| `automatisch` | Gäste zahlen über PayPal und bekommen ihre Tickets **sofort**. Niemand muss etwas buchen. | ein PayPal-**Geschäftskonto** (kostenlos) und eine „App“ im PayPal-Entwicklerbereich |
+
+Zwei Regeln gelten für beide PayPal-Varianten:
+- **Gäste zahlen keine PayPal-Gebühr.** Die Gebühr zieht PayPal vom eingehenden Geld ab und trägt das Komitee. Die aktuellen Preise stehen bei PayPal unter „Gebühren“.
+- Bitte Gäste **nie** auffordern, „Freunde und Familie“ zu wählen. Das ist für Ticketverkäufe nicht gedacht, und die Gäste hätten dann keinen Käuferschutz.
+
+### C1. Variante `paypalme` (ohne Entwicklerbereich)
+1. In der PayPal-App oder auf paypal.com unter **PayPal.Me** deinen Namen nachsehen. Er steht hinter `paypal.me/`.
+2. In den Einstellungen: **PayPal** = `paypalme`, **PayPal.Me-Name** = nur dieser Name (ohne `paypal.me/`).
+3. Gäste geben den Bestellcode als Nachricht an.
+4. Du prüfst in PayPal, ob das Geld da ist, und klickst **Als bezahlt buchen**. Das geht im Sheet-Menü oder auf der Manager-Seite.
+
+### C2. Variante `automatisch` – zuerst mit Spielgeld (Sandbox)
+
+Die Sandbox ist eine Testumgebung von PayPal mit Spielgeld. Damit probierst du alles aus, ohne dass echtes Geld fließt.
+
+**Zugangsdaten für die Sandbox holen**
+1. **developer.paypal.com** öffnen.
+2. Oben rechts auf **Log in to Dashboard** klicken und mit dem PayPal-Konto des Komitees anmelden.
+3. Oben ist ein Schalter **Sandbox / Live**. Er muss auf **Sandbox** stehen.
+4. Links bzw. oben auf **Apps & Credentials** klicken, dann auf **Create App**.
+5. Als **App Name** zum Beispiel `Abifeier Ticketshop` eingeben. Als Typ **Merchant** wählen. Dann auf **Create App** klicken.
+6. Du siehst jetzt die **Client ID** und darunter den **Secret** (eventuell erst nach Klick auf **Show**). **Schick sie niemandem, auch nicht mir im Chat.**
+
+> PayPal ändert die Bezeichnungen im Entwicklerbereich gelegentlich. Wenn ein Knopf anders heißt, such nach „Apps & Credentials“ bzw. „REST API apps“.
+
+**Bei uns eintragen**
+1. Manager-Seite öffnen → **Einstellungen** → ganz unten **PayPal-Zugangsdaten**.
+2. Client-ID in das Feld **Client-ID** kopieren und Secret in das Feld **Secret** kopieren.
+3. Auf **Zugangsdaten speichern** klicken. Sie landen nur in den geschützten Skript-Eigenschaften, nicht im Sheet und nicht im Code. Danach kann sie auch auf der Manager-Seite niemand mehr lesen.
+4. Auf **Verbindung testen** klicken. Es sollte erscheinen: „✓ Verbindung zu PayPal (Sandbox – Test) klappt.“
+5. Im Abschnitt **PayPal** einstellen:
+   - **PayPal** = `automatisch`
+   - **PayPal-Umgebung** = `sandbox`
+
+**Testkauf mit Spielgeld**
+1. Im PayPal-Entwicklerbereich (Schalter **Sandbox**) unter **Testing Tools → Sandbox Accounts** gibt es ein Konto vom Typ **Personal**. Mit diesem Käufer-Testkonto zahlst du.
+2. Bei diesem Konto auf **⋯ → View/Edit Account** klicken. Dort stehen die E-Mail-Adresse und das Passwort des Testkontos.
+3. Der Shop muss im **Testmodus** sein (gelbes Banner).
+4. Eine Bestellung mit **PayPal** aufgeben und auf **Weiter zu PayPal** tippen. Mit dem Testkonto anmelden und bezahlen.
+5. Du landest wieder auf der Bestellseite. Nach ein paar Sekunden erscheinen die Tickets, und die Mail mit den Tickets kommt.
+6. Probier auch **Abbrechen** bei PayPal. Die Bestellseite sagt dann freundlich, dass du es nochmal versuchen kannst.
+
+Solange die Umgebung auf `sandbox` steht, sehen **echte Gäste PayPal gar nicht**, nur Testbestellungen. So kann niemand aus Versehen mit Spielgeld „bezahlen“.
+
+### C3. Umstellen auf echtes Geld (Live)
+1. Im PayPal-Entwicklerbereich den Schalter oben auf **Live** stellen.
+2. Wie in C2 eine App anlegen: **Apps & Credentials → Create App**.
+3. Das funktioniert nur mit einem **Geschäftskonto**. Falls PayPal danach fragt: Ein privates Konto lässt sich in den PayPal-Einstellungen kostenlos in ein Geschäftskonto umwandeln. PayPal fragt dann nach Angaben zum Verein bzw. Komitee.
+4. Die **Live**-Client-ID und das **Live**-Secret auf der Manager-Seite eintragen. Das ersetzt die Sandbox-Daten.
+5. **PayPal-Umgebung** = `live` und auf **Verbindung testen** klicken. Es sollte erscheinen: „LIVE – echtes Geld … klappt.“
+6. Am besten einen echten Testkauf mit einem Ticket machen und ihn danach in PayPal zurückzahlen.
+
+### C4. Wenn etwas hakt
+- **Gast hat bezahlt, aber keine Tickets:**
+  - Der stündliche Automatik-Lauf prüft offene PayPal-Zahlungen nach und bucht sie.
+  - Sofort geht es auf der Manager-Seite: **Bestellungen** → Bestellung anklicken → **Bei PayPal prüfen**.
+- **Notiz „PayPal-Zahlung passt nicht“:** Der Betrag stimmte nicht. Das Tool hat **nicht** gebucht. Bitte in PayPal nachsehen und von Hand entscheiden.
+- **Zurückzahlen (Storno):**
+  - Das Tool zahlt nie Geld zurück.
+  - In PayPal unter **Aktivitäten** die Zahlung öffnen und **Rückzahlung** wählen.
+  - Danach bei der Bestellung **Als erstattet markieren**.
 
 ---
 
