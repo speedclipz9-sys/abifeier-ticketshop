@@ -1,0 +1,270 @@
+<script>
+/* Manager-Seite (?v=admin). Nutzt die Hilfsfunktionen aus window.Shop (App.html). */
+(function () {
+  'use strict';
+  window.ShopExt = window.ShopExt || {};
+  ShopExt.views = ShopExt.views || {};
+
+  var TOKEN_KEY = 'admTok';
+  var token = null;
+
+  function S() { return window.Shop; }
+  function h() { return S().h.apply(null, arguments); }
+
+  function call(action, payload) {
+    return S().rpc('api_admin', token, action, payload || {}).then(function (r) {
+      if (r && !r.ok && r.code === 'session') { logout(); throw new Error('session'); }
+      return r;
+    });
+  }
+  function logout() {
+    token = null;
+    var st = S().storage(); if (st) st.removeItem(TOKEN_KEY);
+    loginView();
+  }
+  function frame(content) {
+    S().mount([S().stage({ small: true, kicker: 'Orga-Team', title: 'Manager-Seite' }), h('main', { class: 'wrap' }, content)]);
+  }
+  function busyBtn(btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; }
+  function errBox(msg) { return h('p', { class: 'formerr', role: 'alert' }, msg); }
+
+  /* ---------- Anmeldung ---------- */
+  function loginView() {
+    var input = h('input', { id: 'admcode', type: 'password', autocomplete: 'current-password', autocapitalize: 'characters', spellcheck: 'false', maxlength: '60' });
+    var err = h('p', { class: 'err', hidden: true, role: 'alert' });
+    var btn = h('button', { class: 'btn block', type: 'submit' }, 'Anmelden');
+    var form = h('form', { class: 'section', onsubmit: function (e) {
+      e.preventDefault(); err.hidden = true;
+      busyBtn(btn, true, 'Prüfe …');
+      S().rpc('api_adminLogin', input.value, S().clientId()).then(function (r) {
+        busyBtn(btn, false, 'Anmelden');
+        if (!r.ok) { err.textContent = r.error; err.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+        token = r.token; var st = S().storage(); if (st) st.setItem(TOKEN_KEY, token);
+        dashboard('overview');
+      }, function () { busyBtn(btn, false, 'Anmelden'); err.textContent = 'Verbindungsproblem.'; err.hidden = false; });
+    } },
+      h('h2', null, 'Anmelden'),
+      h('p', { class: 'lead' }, 'Den Admin-Code findest du im Google Sheet unter „🎟️ Ticketshop → Zugangscodes anzeigen“.'),
+      h('div', { class: 'field' }, h('label', { for: 'admcode' }, 'Admin-Code'), input,
+        h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center;margin-top:8px' },
+          h('input', { type: 'checkbox', onchange: function (e) { input.type = e.target.checked ? 'text' : 'password'; } }), 'Code anzeigen'),
+        err),
+      btn);
+    frame(form);
+    setTimeout(function () { input.focus(); }, 50);
+  }
+
+  /* ---------- Rahmen mit Reitern ---------- */
+  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['mail', 'E-Mail']];
+  function dashboard(tab) {
+    var panel = h('div', { id: 'panel', role: 'tabpanel' }, h('p', { class: 'muted' }, 'Lade …'));
+    var tabs = h('div', { class: 'tabs', role: 'tablist' });
+    TABS.forEach(function (t) {
+      tabs.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': t[0] === tab ? 'true' : 'false', onclick: function () { dashboard(t[0]); } }, t[1]));
+    });
+    tabs.appendChild(h('button', { type: 'button', onclick: logout }, 'Abmelden'));
+    frame([tabs, panel]);
+    var fn = RENDER[tab];
+    fn(panel);
+  }
+  function fill(panel, nodes) { panel.textContent = ''; S().add(panel, nodes); }
+
+  /* ---------- Übersicht ---------- */
+  function stat(value, label) { return h('div', { class: 'stat' }, h('b', null, String(value)), h('span', null, label)); }
+  var RENDER = {};
+  RENDER.overview = function (panel) {
+    call('overview').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var st = r.test ? r.testStats : r.real;
+      var shop = r.shopOpen.open ? 'offen' : ({ closed: 'geschlossen', notyet: 'noch nicht gestartet', ended: 'beendet' })[r.shopOpen.reason];
+      var nodes = [];
+      nodes.push(h('section', { class: 'section' },
+        h('p', null, h('span', { class: 'mode ' + (r.test ? 'test' : 'live') }, r.test ? 'Testmodus' : 'Echtbetrieb'), '  Shop: ', h('b', null, shop)),
+        r.warnings.length ? h('ul', { class: 'warnlist' }, r.warnings.map(function (w) { return h('li', null, w); })) : null,
+        h('div', { class: 'stats' },
+          stat(st.paidQty, 'Tickets bezahlt'), stat(st.openQty, 'Tickets offen'), stat(r.available, 'frei von ' + r.quota),
+          stat(S().money(st.revenue), 'Einnahmen'), stat(S().money(st.openAmount), 'noch offen'),
+          stat(st.orders, 'Bestellungen'), stat(st.refundsDue, 'Erstattungen offen'), stat(r.queue, 'Mails in Warteschlange')),
+        r.test ? h('p', { class: 'hint' }, 'Zahlen oben = Testbestellungen. Echte Bestellungen: ' + r.real.paidQty + ' bezahlt, ' + r.real.openQty + ' offen.') : null));
+      nodes.push(h('section', { class: 'section' }, h('h2', null, 'Essen'),
+        h('div', { class: 'stats' }, stat(st.foodAll, 'isst alles'), stat(st.foodVeg, 'vegetarisch/vegan'), stat(st.foodAllPaid, 'davon bezahlt: alles'), stat(st.foodVegPaid, 'davon bezahlt: veg.')),
+        h('h3', null, 'Allergien / Unverträglichkeiten (' + st.allergies.length + ')'),
+        st.allergies.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Gast'), h('th', null, 'Angabe'), h('th', null, 'bezahlt'))),
+          h('tbody', null, st.allergies.map(function (a) { return h('tr', null, h('td', null, a.guest), h('td', null, a.text), h('td', null, a.paid ? 'ja' : 'nein')); })))) : h('p', { class: 'muted' }, 'Keine.')));
+      nodes.push(h('section', { class: 'section' }, h('h2', null, 'Links'),
+        h('p', null, 'Shop für Gäste: ', r.shopUrl ? h('a', { href: r.shopUrl, target: '_blank', rel: 'noopener' }, r.shopUrl) : h('b', null, 'fehlt – siehe Einstellungen → Technik')),
+        h('p', { class: 'hint' }, 'Version ' + r.version + ' · E-Mails heute noch möglich: ' + r.mailQuota)));
+      fill(panel, nodes);
+    }, function () {});
+  };
+
+  /* ---------- Bestellungen ---------- */
+  RENDER.orders = function (panel) {
+    call('orders').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var showTest = r.test;
+      var q = '';
+      var body = h('tbody');
+      function draw() {
+        body.textContent = '';
+        r.orders.filter(function (o) {
+          if (o.test !== showTest) return false;
+          if (!q) return true;
+          return (o.code + ' ' + o.student + ' ' + o.name + ' ' + o.email).toLowerCase().indexOf(q) >= 0;
+        }).forEach(function (o) {
+          body.appendChild(h('tr', null, h('td', null, h('b', null, o.code), h('br'), h('span', { class: 'muted' }, o.created)),
+            h('td', null, o.name, h('br'), h('span', { class: 'muted' }, o.email)), h('td', null, o.student),
+            h('td', null, o.qty + ' · ' + o.amount, h('br'), h('span', { class: 'muted' }, o.method)),
+            h('td', null, h('span', { class: 'pill ' + ({ offen: 'open', bezahlt: 'paid', abgelaufen: 'expired', storniert: 'cancelled' })[o.status] }, o.status), h('br'), h('span', { class: 'muted' }, o.due ? 'Frist ' + o.due : ''))));
+        });
+        if (!body.children.length) body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'muted' }, 'Keine Bestellungen.')));
+      }
+      draw();
+      fill(panel, h('section', { class: 'section' },
+        h('div', { class: 'field' }, h('label', { for: 'osearch' }, 'Suchen (Code, Name, E-Mail, Abiturient/in)'),
+          h('input', { id: 'osearch', type: 'text', oninput: function (e) { q = e.target.value.toLowerCase().trim(); draw(); } })),
+        h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showTest, onchange: function (e) { showTest = e.target.checked; draw(); } }), 'Testbestellungen zeigen'),
+        h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Code'), h('th', null, 'Besteller/in'), h('th', null, 'Abiturient/in'), h('th', null, 'Tickets'), h('th', null, 'Status'))), body)),
+        h('p', { class: 'hint' }, 'Bezahlt buchen, stornieren usw. geht über das Menü im Google Sheet (kommt in Etappe 3).')));
+    }, function () {});
+  };
+
+  /* ---------- Einstellungen ---------- */
+  RENDER.settings = function (panel) {
+    call('settings').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      fill(panel, r.groups.map(function (g) { return settingsGroup(g, r); }));
+    }, function () {});
+  };
+  function settingsGroup(g, r) {
+    var inputs = {};
+    var sec = h('form', { class: 'section', novalidate: true });
+    sec.appendChild(h('h2', null, g.label));
+    g.fields.forEach(function (f) {
+      var id = 'set-' + f.key, el;
+      if (f.type === 'bool') el = h('select', { id: id }, h('option', { value: 'ja' }, 'ja'), h('option', { value: 'nein' }, 'nein'));
+      else if (f.type.indexOf('choice:') === 0) el = h('select', { id: id }, f.type.slice(7).split('|').map(function (o) { return h('option', { value: o }, o); }));
+      else if (f.type === 'longtext') el = h('textarea', { id: id, rows: '4' });
+      else el = h('input', { id: id, type: f.type === 'email' ? 'email' : 'text', autocomplete: 'off', placeholder: f.placeholder ? '‹bitte eintragen›' : (f.type === 'datetime' ? 'TT.MM.JJJJ HH:MM' : null) });
+      el.value = f.value;
+      if (f.type === 'bool') el.value = /^(ja|yes|true|1)$/i.test(f.value) ? 'ja' : 'nein';
+      el.setAttribute('data-orig', el.value);
+      inputs[f.key] = el;
+      sec.appendChild(h('div', { class: 'field', 'data-field': 'set.' + f.key },
+        h('label', { for: id }, f.label, f.placeholder ? h('span', { class: 'pill open', style: 'margin-left:8px;font-size:12px;padding:2px 8px' }, 'fehlt noch') : null),
+        f.hint ? h('p', { class: 'hint' }, f.hint) : null, el,
+        h('p', { class: 'err', hidden: true, role: 'alert' })));
+    });
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var btn = h('button', { type: 'submit', class: 'btn' }, 'Speichern');
+    sec.appendChild(h('div', null, btn, msg));
+    sec.addEventListener('submit', function (e) {
+      e.preventDefault(); msg.textContent = '';
+      var changes = {};
+      Object.keys(inputs).forEach(function (k) { var el = inputs[k]; if (el.value !== el.getAttribute('data-orig')) changes[k] = el.value; });
+      Array.prototype.forEach.call(sec.querySelectorAll('.err'), function (x) { x.hidden = true; });
+      if (!Object.keys(changes).length) { msg.textContent = 'Keine Änderungen.'; return; }
+      busyBtn(btn, true, 'Speichere …');
+      call('saveSettings', { changes: changes }).then(function (res) {
+        busyBtn(btn, false, 'Speichern');
+        if (!res.ok) {
+          if (res.errors) Object.keys(res.errors).forEach(function (k) {
+            var w = sec.querySelector('[data-field="set.' + k + '"]'); var er = w && w.querySelector('.err');
+            if (er) { er.textContent = res.errors[k]; er.hidden = false; }
+          });
+          else msg.textContent = res.error;
+          return;
+        }
+        Object.keys(changes).forEach(function (k) { inputs[k].setAttribute('data-orig', inputs[k].value); });
+        msg.textContent = '✓ Gespeichert.';
+      }, function () { busyBtn(btn, false, 'Speichern'); });
+    });
+    if (g.id === 'paypal') return h('div', null, sec, paypalCreds(r));
+    return sec;
+  }
+  function paypalCreds(r) {
+    var id = h('input', { id: 'ppid', type: 'text', autocomplete: 'off', spellcheck: 'false' });
+    var sec = h('input', { id: 'ppsec', type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var state = h('p', null, r.paypalConfigured ? '✓ Zugangsdaten sind hinterlegt (Client-ID ' + r.paypalClientIdHint + ').' : 'Noch keine Zugangsdaten hinterlegt.');
+    var btn = h('button', { type: 'submit', class: 'btn dark' }, 'Zugangsdaten speichern');
+    return h('form', { class: 'section', onsubmit: function (e) {
+      e.preventDefault(); msg.textContent = '';
+      busyBtn(btn, true, 'Speichere …');
+      call('savePaypal', { clientId: id.value, secret: sec.value }).then(function (res) {
+        busyBtn(btn, false, 'Zugangsdaten speichern');
+        if (!res.ok) { msg.className = 'err'; msg.textContent = res.error; return; }
+        id.value = ''; sec.value = ''; msg.className = 'ok-msg'; msg.textContent = '✓ Sicher gespeichert.';
+        state.textContent = '✓ Zugangsdaten sind hinterlegt.';
+      }, function () { busyBtn(btn, false, 'Zugangsdaten speichern'); });
+    } },
+      h('h2', null, 'PayPal-Zugangsdaten (nur für „automatisch“)'),
+      h('p', { class: 'lead' }, 'Werden nur in den geschützten Skript-Eigenschaften gespeichert – nicht im Sheet und nicht im Code. Nach dem Speichern sind sie hier nicht mehr lesbar.'),
+      state,
+      h('div', { class: 'field' }, h('label', { for: 'ppid' }, 'Client-ID'), id),
+      h('div', { class: 'field' }, h('label', { for: 'ppsec' }, 'Secret'), sec),
+      btn, ' ',
+      h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+        if (!confirm('PayPal-Zugangsdaten wirklich löschen?')) return;
+        call('savePaypal', { clear: true }).then(function () { state.textContent = 'Noch keine Zugangsdaten hinterlegt.'; });
+      } }, 'Löschen'),
+      msg);
+  }
+
+  /* ---------- Abiturienten ---------- */
+  RENDER.students = function (panel) {
+    call('students').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var ta = h('textarea', { id: 'stlist', rows: '12', spellcheck: 'false' });
+      ta.value = r.students.map(function (s) { return s.name; }).join('\n');
+      var msg = h('p', { role: 'status', class: 'ok-msg' });
+      var btn = h('button', { type: 'submit', class: 'btn' }, 'Liste speichern');
+      var rows = r.students.concat(r.unknown.map(function (u) { return { name: u.name + ' (nicht in Liste)', taken: u.taken }; }));
+      fill(panel, [
+        h('form', { class: 'section', onsubmit: function (e) {
+          e.preventDefault(); busyBtn(btn, true, 'Speichere …');
+          call('saveStudents', { text: ta.value }).then(function (res) {
+            busyBtn(btn, false, 'Liste speichern');
+            msg.textContent = res.ok ? '✓ ' + res.count + ' Namen gespeichert' + (res.duplicates ? ' (' + res.duplicates + ' doppelte entfernt)' : '') + '.' : res.error;
+          }, function () { busyBtn(btn, false, 'Liste speichern'); });
+        } },
+          h('h2', null, 'Abiturientenliste'),
+          h('p', { class: 'lead' }, 'Ein Name pro Zeile (Vor- und Nachname). Gäste müssen beim Bestellen einen dieser Namen eingeben; Groß-/Kleinschreibung, Umlaute (ü/ue) und Reihenfolge sind egal. Die Liste ist für Gäste nicht sichtbar. Ist sie leer, wird jeder Name akzeptiert.'),
+          h('div', { class: 'field' }, h('label', { for: 'stlist' }, 'Namen'), ta), btn, msg),
+        h('section', { class: 'section' }, h('h2', null, 'Tickets je Abiturient/in (max. ' + r.max + ')'),
+          rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Tickets'))),
+            h('tbody', null, rows.map(function (s) { return h('tr', null, h('td', null, s.name), h('td', null, s.taken + ' / ' + r.max)); })))) : h('p', { class: 'muted' }, 'Noch keine Namen.'))
+      ]);
+    }, function () {});
+  };
+
+  /* ---------- E-Mail ---------- */
+  RENDER.mail = function (panel) {
+    var to = h('input', { id: 'tmto', type: 'email', autocomplete: 'email' });
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var btn = h('button', { type: 'submit', class: 'btn' }, 'Testmail senden');
+    var qmsg = h('p', { role: 'status', class: 'ok-msg' });
+    fill(panel, [
+      h('form', { class: 'section', onsubmit: function (e) {
+        e.preventDefault(); busyBtn(btn, true, 'Sende …');
+        call('testMail', { to: to.value }).then(function (r) {
+          busyBtn(btn, false, 'Testmail senden');
+          msg.textContent = !r.ok ? r.error : r.sent ? '✓ Gesendet. Heute noch möglich: ' + r.quota : 'Kontingent erreicht – Mail liegt in der Warteschlange.';
+        }, function () { busyBtn(btn, false, 'Testmail senden'); });
+      } }, h('h2', null, 'Testmail'), h('div', { class: 'field' }, h('label', { for: 'tmto' }, 'An'), to), btn, msg),
+      h('section', { class: 'section' }, h('h2', null, 'Warteschlange'),
+        h('p', { class: 'lead' }, 'Mails, die wegen des Tageslimits (ca. 100 Empfänger/Tag bei Gmail) warten, gehen automatisch stündlich raus.'),
+        h('button', { type: 'button', class: 'btn dark', onclick: function (e) {
+          var b = e.currentTarget; busyBtn(b, true);
+          call('processQueue').then(function (r) { busyBtn(b, false); qmsg.textContent = r.ok ? '✓ ' + r.sent + ' Mail(s) verschickt.' : r.error; }, function () { busyBtn(b, false); });
+        } }, 'Jetzt senden'), qmsg)
+    ]);
+  };
+
+  ShopExt.views.admin = function () {
+    var st = S().storage();
+    token = st && st.getItem(TOKEN_KEY);
+    if (token) dashboard('overview'); else loginView();
+  };
+})();
+</script>

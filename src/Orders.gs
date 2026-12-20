@@ -1,0 +1,251 @@
+/** Bestellungen: Verfügbarkeit, Prüfung, Speichern, Anzeige. */
+
+function isTest_(o) { return parseBool_(o.test); }
+function isActive_(o) { return o.status === STATUS_.OPEN || o.status === STATUS_.PAID; }
+
+/** Belegte Tickets im aktuellen Modus (Test oder echt). */
+function availability_(s, orders) {
+  s = s || getSettings_();
+  orders = orders || table_(SHEET_.ORDERS).readAll();
+  var test = !!s.test_mode;
+  var paid = 0, open = 0;
+  orders.forEach(function (o) {
+    if (isTest_(o) !== test) return;
+    var q = Number(o.qty) || 0;
+    if (o.status === STATUS_.PAID) paid += q;
+    else if (o.status === STATUS_.OPEN) open += q;
+  });
+  var available = Math.max(0, s.quota - paid - open);
+  return { quota: s.quota, paid: paid, open: open, taken: paid + open, available: available };
+}
+
+function studentList_() {
+  var sh = ss_().getSheetByName(SHEET_.STUDENTS);
+  if (!sh) return [];
+  return table_(SHEET_.STUDENTS).readAll().map(function (r) { return String(r.name || '').trim(); }).filter(String);
+}
+
+/** Findet die Person in der Abiturientenliste. Leere Liste → Eingabe wird übernommen. */
+function resolveStudent_(name) {
+  var clean = cleanLine_(name, 80);
+  if (!clean) throw userError_('student_required', 'student');
+  var list = studentList_();
+  if (!list.length) return clean;
+  var n = normName_(clean);
+  for (var i = 0; i < list.length; i++) if (normName_(list[i]) === n) return list[i];
+  throw userError_('student_unknown', 'student');
+}
+
+function studentTaken_(student, orders, test) {
+  var n = normName_(student);
+  var sum = 0;
+  orders.forEach(function (o) {
+    if (isActive_(o) && isTest_(o) === test && normName_(o.student) === n) sum += Number(o.qty) || 0;
+  });
+  return sum;
+}
+
+/** Prüft alle Eingaben auf dem Server. Wirft userError_ mit Feldname. */
+function validateOrderInput_(input, s) {
+  var v = {};
+  v.lang = lang_(input.lang);
+  v.student = cleanLine_(input.student, 80);
+  if (!v.student) throw userError_('student_required', 'student');
+
+  var qty = Number(input.qty);
+  var tickets = Array.isArray(input.tickets) ? input.tickets : [];
+  if (!(qty === Math.floor(qty)) || qty < s.min_per_order || qty > s.max_per_order || tickets.length !== qty) {
+    throw userError_('qty_range', 'qty', { min: s.min_per_order, max: s.max_per_order });
+  }
+  v.qty = qty;
+  v.tickets = tickets.map(function (t, i) {
+    t = t || {};
+    var guest = cleanLine_(t.guest, 80);
+    if (guest.length < 3 || guest.split(' ').length < 2) throw userError_('guest_name', 'tickets.' + i + '.guest');
+    var food = t.food === 'all' ? FOOD_.ALL : t.food === 'veg' ? FOOD_.VEG : null;
+    if (!food) throw userError_('food', 'tickets.' + i + '.food');
+    var allergies = cleanText_(t.allergies, 300);
+    if (allergies && t.consent !== true) throw userError_('consent', 'tickets.' + i + '.consent');
+    return { guest: guest, food: food, allergies: allergies, consent: allergies ? 'ja' : '' };
+  });
+
+  v.name = cleanLine_(input.name, 80);
+  if (v.name.length < 2) throw userError_('name', 'name');
+  v.email = cleanLine_(input.email, 254).toLowerCase();
+  if (!isEmail_(v.email)) throw userError_('email', 'email');
+  if (cleanLine_(input.email2, 254).toLowerCase() !== v.email) throw userError_('email2', 'email2');
+  v.phone = cleanLine_(input.phone, 30);
+  if (v.phone && !/^[+0-9][0-9 ()\/.-]{4,29}$/.test(v.phone)) throw userError_('phone', 'phone');
+  v.billName = cleanLine_(input.billName, 100);
+  v.billAddress = cleanText_(input.billAddress, 300);
+  v.methodKey = input.method === 'paypal' ? 'paypal' : input.method === 'bank' ? 'bank' : null;
+  if (!v.methodKey) throw userError_('method', 'method');
+  return v;
+}
+
+function placeOrder_(input) {
+  input = input || {};
+  var s = getSettings_();
+  if (input.website) { log_('Spam abgewehrt', '', 'Verstecktes Feld ausgefüllt', 'Gast'); throw userError_('spam'); }
+  var st = saleState_(s);
+  if (!st.open) throw userError_('shop_' + st.reason);
+
+  var v = validateOrderInput_(input, s);
+  if (paymentMethods_(s).indexOf(v.methodKey) < 0) throw userError_('method', 'method');
+  var submitId = cleanLine_(input.submitId, 64);
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw userError_('busy');
+  var result, order;
+  try {
+    var cache = CacheService.getScriptCache();
+    if (submitId) {
+      var prev = cache.get('sub:' + submitId);
+      if (prev) return JSON.parse(prev);
+    }
+    var test = !!s.test_mode;
+    var orders = table_(SHEET_.ORDERS).readAll();
+    var av = availability_(s, orders);
+    if (v.qty > av.available) {
+      throw userError_(av.available <= 0 ? 'soldout' : 'not_enough', 'qty', { n: av.available });
+    }
+    var student = resolveStudent_(v.student);
+    var taken = studentTaken_(student, orders, test);
+    if (taken + v.qty > s.max_per_student) {
+      throw userError_('student_limit', 'qty', { n: Math.max(0, s.max_per_student - taken), max: s.max_per_student });
+    }
+    var sameEmail = orders.filter(function (o) {
+      return isActive_(o) && isTest_(o) === test && String(o.email).toLowerCase() === v.email;
+    }).length;
+    if (sameEmail >= s.max_orders_per_email) throw userError_('email_limit', 'email');
+
+    var used = {};
+    orders.forEach(function (o) { used[String(o.code)] = true; });
+    var prefix = String(s.code_prefix || 'ABI').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'ABI';
+    var code;
+    do { code = prefix + '-' + randomString_(5, CODE_ALPHABET_); } while (used[code]);
+
+    var created = now_();
+    order = {
+      code: code, key: randomString_(24, KEY_ALPHABET_), created: created, lang: v.lang,
+      student: student, name: v.name, email: v.email, phone: v.phone,
+      billName: v.billName, billAddress: v.billAddress, qty: v.qty,
+      amount: Math.round(v.qty * s.price * 100) / 100,
+      method: v.methodKey === 'paypal' ? METHOD_.PAYPAL : METHOD_.BANK,
+      status: STATUS_.OPEN, due: endOfDayPlus_(created, s.payment_days),
+      test: test ? 'ja' : 'nein', note: ''
+    };
+    table_(SHEET_.ORDERS).append([order]);
+    table_(SHEET_.TICKETS).append(v.tickets.map(function (t, i) {
+      return {
+        id: newTicketId_(), code: code, nr: i + 1, guest: t.guest, food: t.food,
+        allergies: t.allergies, consent: t.consent
+      };
+    }));
+    SpreadsheetApp.flush();
+    result = { ok: true, code: code, key: order.key, url: orderUrl_(code, order.key, v.lang) };
+    if (submitId) cache.put('sub:' + submitId, JSON.stringify(result), 900);
+  } finally {
+    lock.releaseLock();
+  }
+
+  log_('Bestellung angelegt', order.code, order.qty + ' Ticket(s), ' + order.method + (order.test === 'ja' ? ', TEST' : ''), 'Gast');
+  sendMailSafe_('order_received', order.code);
+  return result;
+}
+
+function newTicketId_() { return 'T' + randomString_(15, CODE_ALPHABET_); }
+
+function findOrder_(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!code) return null;
+  var orders = table_(SHEET_.ORDERS).readAll();
+  for (var i = 0; i < orders.length; i++) if (String(orders[i].code).toUpperCase() === code) return orders[i];
+  return null;
+}
+
+function ticketsOf_(code) {
+  return table_(SHEET_.TICKETS).readAll()
+    .filter(function (t) { return String(t.code) === String(code); })
+    .sort(function (a, b) { return Number(a.nr) - Number(b.nr); });
+}
+
+/** Bestellung mit Code UND geheimem Schlüssel öffnen. */
+function findOrderWithKey_(code, key) {
+  var o = findOrder_(code);
+  if (!o || !safeEquals_(String(o.key), String(key || ''))) return null;
+  return o;
+}
+
+function statusKey_(status) {
+  return status === STATUS_.PAID ? 'paid' : status === STATUS_.EXPIRED ? 'expired'
+    : status === STATUS_.CANCELLED ? 'cancelled' : 'open';
+}
+
+/** Daten für die Bestellseite. Tickets mit QR-Code nur, wenn bezahlt. */
+function orderView_(o, lang) {
+  var s = getSettings_();
+  lang = lang || lang_(o.lang);
+  var sk = statusKey_(o.status);
+  var tickets = ticketsOf_(o.code);
+  var view = {
+    code: o.code, status: sk, test: isTest_(o),
+    created: dateTime_(o.created instanceof Date ? o.created : null, lang),
+    due: o.due instanceof Date ? longDate_(o.due, lang) : '',
+    qty: Number(o.qty), amount: money_(o.amount, lang), amountNum: Number(o.amount),
+    method: o.method === METHOD_.PAYPAL ? 'paypal' : 'bank',
+    student: o.student, name: o.name, email: o.email,
+    tickets: tickets.map(function (t) {
+      return { nr: Number(t.nr), guest: t.guest, food: t.food === FOOD_.VEG ? 'veg' : 'all', allergies: t.allergies || '' };
+    })
+  };
+  if (sk === 'open') {
+    view.bank = bankInfo_(s, o);
+    if (s.paypal_mode === 'paypalme' && !isPlaceholder_(s.paypalme_name)) view.paypalMe = paypalMeLink_(s, o);
+    if (s.paypal_mode === 'automatisch') view.paypalApi = true;
+  }
+  if (sk === 'paid' && typeof ticketViews_ === 'function') view.tickets = ticketViews_(o, tickets, lang);
+  return view;
+}
+
+function bankInfo_(s, o) {
+  if (isPlaceholder_(s.bank_iban) || isPlaceholder_(s.bank_holder)) return { missing: true };
+  var info = {
+    holder: s.bank_holder, iban: formatIban_(s.bank_iban), bic: s.bank_bic || '',
+    amount: money_(o.amount, 'de'), amountNum: Number(o.amount), reference: o.code
+  };
+  if (typeof giroCodeSvg_ === 'function') info.giroSvg = giroCodeSvg_(s, o);
+  return info;
+}
+
+function paypalMeLink_(s, o) {
+  var name = String(s.paypalme_name).replace(/^https?:\/\/(www\.)?paypal\.me\//i, '').replace(/[^A-Za-z0-9._-]/g, '');
+  return 'https://paypal.me/' + name + '/' + Number(o.amount).toFixed(2).replace(/\.00$/, '') + 'EUR';
+}
+
+/** Öffentliche Infos für die Startseite. */
+function publicInfo_(lang) {
+  var s = getSettings_();
+  var av = availability_(s);
+  var st = saleState_(s);
+  return {
+    org: s.org_name,
+    event: lang === 'en' ? s.event_name_en : s.event_name_de,
+    date: longDate_(s.event_start, lang),
+    time: time_(s.event_start, lang) + ' – ' + time_(s.event_end, lang),
+    venue: s.venue_name, address: s.venue_address,
+    product: lang === 'en' ? s.product_name_en : s.product_name_de,
+    productText: lang === 'en' ? s.product_text_en : s.product_text_de,
+    price: money_(s.price, lang), priceNum: s.price,
+    quota: av.quota, available: av.available,
+    open: st.open, reason: st.reason,
+    saleStart: s.sale_start ? dateTime_(s.sale_start, lang) : '',
+    minQty: s.min_per_order, maxQty: s.max_per_order, maxPerStudent: s.max_per_student,
+    studentList: studentList_().length > 0,
+    methods: paymentMethods_(s), paypalMode: s.paypal_mode,
+    paymentDays: s.payment_days,
+    contactEmail: s.contact_email,
+    cancelPolicy: lang === 'en' ? s.cancel_policy_en : s.cancel_policy_de,
+    test: !!s.test_mode
+  };
+}

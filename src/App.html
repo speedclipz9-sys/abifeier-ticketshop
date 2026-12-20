@@ -1,0 +1,540 @@
+<script>
+/* Ticketshop – Browser-Teil. Kein Framework. Gasteingaben werden nur als Text
+   (textContent) eingesetzt, nie als HTML. */
+(function () {
+  'use strict';
+  var B = window.BOOT || {};
+  var T = B.t || {};
+  var L = B.lang === 'en' ? 'en' : 'de';
+  var I = B.info || {};
+  var app = document.getElementById('app');
+
+  /* ---------------- Hilfsfunktionen ---------------- */
+  function tr(key, vars) {
+    var s = T[key] != null ? String(T[key]) : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? String(vars[k]) : m; });
+    return s;
+  }
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k === 'trustedHtml') el.innerHTML = v; // nur für Markup, das der Server selbst erzeugt und escaped hat
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else if (k === 'value') el.value = v;
+      else if (k === 'checked') el.checked = !!v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+  }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function rid() {
+    var a = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function rpc(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      r[fn].apply(r, args);
+    });
+  }
+  function link(params, lang) {
+    var p = {};
+    Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== '') p[k] = params[k]; });
+    if ((lang || L) === 'en') p.lang = 'en';
+    var q = Object.keys(p).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(p[k]); }).join('&');
+    return (B.baseUrl || '') + (q ? '?' + q : '');
+  }
+  function money(n) {
+    var v = (Math.round(Number(n) * 100) / 100).toFixed(2).split('.');
+    var int = v[0].replace(/\B(?=(\d{3})+(?!\d))/g, L === 'en' ? ',' : '.');
+    return L === 'en' ? '€' + int + '.' + v[1] : int + ',' + v[1] + ' €';
+  }
+  function copyText(text, btn) {
+    function done() {
+      if (!btn) return;
+      var old = btn.textContent; btn.textContent = '✓ ' + tr('copied');
+      setTimeout(function () { btn.textContent = old; }, 1600);
+    }
+    function fallback() {
+      var ta = h('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;top:0' });
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* nichts */ }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function storage() { try { return window.sessionStorage; } catch (e) { return null; } }
+  function clientId() {
+    var st = storage(); var id = st && st.getItem('cid');
+    if (!id) { id = rid().slice(0, 20); if (st) st.setItem('cid', id); }
+    return id;
+  }
+
+  /* ---------------- Seitenrahmen ---------------- */
+  function langParams() {
+    if (B.view === 'order' && B.params) return { v: 'order', code: B.params.code, key: B.params.key };
+    if (B.view !== 'shop') return { v: B.view };
+    return {};
+  }
+  function stage(opts) {
+    opts = opts || {};
+    return h('header', { class: 'stage' + (opts.small ? ' small' : '') },
+      h('div', { class: 'wrap' },
+        h('div', { class: 'topline' },
+          h('a', { href: link({}), 'aria-label': I.org || 'Start' }, h('img', { src: B.logoLight, alt: I.org || '' })),
+          B.view === 'admin' ? null : h('a', { class: 'lang', href: link(langParams(), T.langSwitchCode), lang: T.langSwitchCode, hreflang: T.langSwitchCode }, T.langSwitch)),
+        h('p', { class: 'kicker' }, opts.kicker || I.org),
+        h('h1', { class: 'title' }, opts.title || I.event),
+        opts.subtitle ? h('p', { class: 'subtitle' }, opts.subtitle) : null));
+  }
+  function footer() {
+    return h('footer', null, h('div', { class: 'wrap' },
+      h('nav', { 'aria-label': 'Footer' },
+        h('a', { href: link({ v: 'imprint' }) }, tr('imprint')),
+        h('a', { href: link({ v: 'privacy' }) }, tr('privacy')),
+        h('a', { href: link({ v: 'terms' }) }, tr('cancelPolicy')),
+        I.contactEmail ? h('a', { href: 'mailto:' + I.contactEmail }, tr('contact') + ': ' + I.contactEmail) : null),
+      h('div', { class: 'org' }, h('img', { src: B.logo, alt: '' }), h('span', null, I.org))));
+  }
+  function mount(nodes) {
+    app.textContent = '';
+    if (B.test) app.appendChild(h('div', { class: 'testbar', role: 'status' }, '⚠ ' + tr('testBanner')));
+    add(app, nodes);
+    app.appendChild(footer());
+  }
+
+  /* ---------------- Startseite ---------------- */
+  function stub() {
+    var pct = I.quota ? Math.round(100 * (I.quota - I.available) / I.quota) : 0;
+    var few = I.available > 0 && I.available <= 15;
+    return h('section', { class: 'stub', 'aria-label': I.event },
+      h('dl', { class: 'stub-main' },
+        h('div', { class: 'stub-row' }, h('dt', null, tr('when')), h('dd', null, h('b', null, I.date), I.time)),
+        h('div', { class: 'stub-row' }, h('dt', null, tr('where')), h('dd', null, h('b', null, I.venue), I.address)),
+        I.productText ? h('div', { class: 'stub-row' }, h('dt', null, I.product), h('dd', { class: 'muted' }, I.productText)) : null),
+      h('div', { class: 'stub-perf', 'aria-hidden': 'true' }),
+      h('div', { class: 'stub-foot' },
+        h('div', { class: 'price' }, I.price, h('small', null, tr('perPerson'))),
+        h('div', { class: 'meter' },
+          h('div', { class: 'meter-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(I.quota), 'aria-valuenow': String(I.quota - I.available), 'aria-label': tr('left', { n: I.available, q: I.quota }) }, h('span', { style: 'width:' + pct + '%' })),
+          h('p', null, I.available > 0 ? h('b', null, few ? tr('leftFew', { n: I.available }) : tr('left', { n: I.available, q: I.quota })) : h('b', null, tr('soldoutTitle')))),
+        I.open && I.available > 0 ? h('a', { class: 'btn block', href: '#bestellen', target: '_self', onclick: function (e) { e.preventDefault(); var f = $('#bestellen'); f.scrollIntoView({ behavior: 'smooth' }); setTimeout(function () { var i = $('#student'); if (i) i.focus({ preventScroll: true }); }, 450); } }, tr('orderCta')) : null));
+  }
+  function closedNotice() {
+    var title = I.reason === 'notyet' ? tr('notyetTitle') : I.reason === 'ended' ? tr('endedTitle') : tr('closedTitle');
+    return h('section', { class: 'section notice' },
+      h('h2', null, title),
+      I.reason === 'notyet' && I.saleStart ? h('p', null, tr('notyetText', { date: I.saleStart })) : null,
+      h('p', { class: 'muted' }, tr('closedText', { email: I.contactEmail })));
+  }
+  function soldoutNotice() {
+    return h('section', { class: 'section notice' },
+      h('h2', null, tr('soldoutTitle')),
+      h('p', null, tr('soldoutText')),
+      window.ShopExt && ShopExt.waitlist ? ShopExt.waitlist() : h('p', { class: 'muted' }, tr('closedText', { email: I.contactEmail })));
+  }
+  function viewShop() {
+    var nodes = [stage({ subtitle: I.date + ' · ' + I.venue })];
+    var main = h('main', { class: 'wrap', id: 'main' }, stub());
+    if (!I.open) main.appendChild(closedNotice());
+    else if (I.available <= 0) main.appendChild(soldoutNotice());
+    else main.appendChild(orderForm());
+    nodes.push(main);
+    mount(nodes);
+  }
+
+  /* ---------------- Bestellformular ---------------- */
+  var S;
+  function blankTicket() { return { guest: '', food: '', allergies: '', consent: false }; }
+  function maxAllowed() {
+    var m = Math.min(I.maxQty, I.available);
+    if (S.studentRemaining != null) m = Math.min(m, S.studentRemaining);
+    return m;
+  }
+
+  function field(o) {
+    var id = o.id;
+    var describedBy = [o.hint ? id + '-hint' : null, id + '-err'].filter(Boolean).join(' ');
+    var attrs = {
+      id: id, name: o.name || id, type: o.textarea ? null : (o.type || 'text'), autocomplete: o.autocomplete || 'off',
+      inputmode: o.inputmode, maxlength: o.maxlength || 120, 'aria-describedby': describedBy,
+      required: o.required ? true : null, 'aria-required': o.required ? 'true' : null, value: o.value || '',
+      spellcheck: o.spellcheck === false ? 'false' : null, autocapitalize: o.autocapitalize,
+      oninput: o.onInput, onblur: o.onBlur, onchange: o.onChange
+    };
+    var input = h(o.textarea ? 'textarea' : 'input', attrs);
+    return h('div', { class: 'field', 'data-field': o.field || id },
+      h('label', { for: id }, o.label, o.required ? h('span', { class: 'req', 'aria-hidden': 'true' }, ' *') : null),
+      o.hint ? h('p', { class: 'hint', id: id + '-hint' }, o.hint) : null,
+      input,
+      o.after || null,
+      h('p', { class: 'err', id: id + '-err', hidden: true, role: 'alert' }));
+  }
+
+  function setErr(fieldName, msg) {
+    var wrap = document.querySelector('[data-field="' + fieldName + '"]');
+    if (!wrap) return null;
+    var err = wrap.querySelector('.err');
+    if (err) { err.textContent = msg; err.hidden = false; }
+    var inputs = wrap.querySelectorAll('input:not([type=hidden]), textarea, select');
+    Array.prototype.forEach.call(inputs, function (i) { if (i.type !== 'radio' || inputs.length === 1) i.setAttribute('aria-invalid', 'true'); });
+    return wrap;
+  }
+  function clearErr(fieldName) {
+    var wrap = document.querySelector('[data-field="' + fieldName + '"]');
+    if (!wrap) return;
+    var err = wrap.querySelector('.err'); if (err) { err.hidden = true; err.textContent = ''; }
+    Array.prototype.forEach.call(wrap.querySelectorAll('[aria-invalid]'), function (i) { i.removeAttribute('aria-invalid'); });
+  }
+  function clearAllErrs() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-field]'), function (w) { clearErr(w.getAttribute('data-field')); });
+    var fe = $('#formerr'); if (fe) fe.hidden = true;
+  }
+
+  function orderForm() {
+    S = {
+      student: '', studentRemaining: null, studentChecked: '', qty: I.minQty || 1, tickets: [blankTicket()],
+      name: '', email: '', email2: '', phone: '', billName: '', billAddress: '',
+      method: I.methods.length === 1 ? I.methods[0] : '', website: '', submitId: rid()
+    };
+    while (S.tickets.length < S.qty) S.tickets.push(blankTicket());
+
+    var form = h('form', { id: 'bestellen', novalidate: true, onsubmit: function (e) { e.preventDefault(); submit(); } });
+
+    // 1 – Abiturient/in & Anzahl
+    var studentStatus = h('p', { class: 'ok-msg', id: 'student-status', 'aria-live': 'polite' });
+    var checkTimer;
+    function checkStudent() {
+      var name = S.student.trim();
+      if (!name || name === S.studentChecked) return;
+      S.studentChecked = name;
+      studentStatus.className = 'hint'; studentStatus.textContent = tr('studentChecking');
+      rpc('api_checkStudent', name, L).then(function (r) {
+        if (S.student.trim() !== name) return;
+        clearErr('student');
+        if (!r.ok) { S.studentRemaining = null; studentStatus.textContent = ''; setErr('student', r.error); updateQty(); return; }
+        S.studentRemaining = r.remaining;
+        if (r.remaining <= 0) { studentStatus.textContent = ''; setErr('student', tr('studentNone', { max: I.maxPerStudent })); }
+        else { studentStatus.className = 'ok-msg'; studentStatus.textContent = '✓ ' + tr('studentOk', { n: r.remaining }); }
+        updateQty();
+      }, function () { studentStatus.textContent = ''; S.studentChecked = ''; });
+    }
+    var qtyWrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'qty-legend' });
+    function updateQty() {
+      var max = maxAllowed();
+      qtyWrap.textContent = '';
+      for (var n = I.minQty; n <= I.maxQty; n++) {
+        (function (n) {
+          var disabled = n > max;
+          qtyWrap.appendChild(h('label', null,
+            h('input', { type: 'radio', name: 'qty', value: String(n), checked: S.qty === n, disabled: disabled, 'aria-label': n + ' ' + tr('qty'),
+              onchange: function () { setQty(n); } }),
+            h('span', { 'aria-hidden': 'true' }, String(n))));
+        })(n);
+      }
+      if (S.qty > max && max >= I.minQty) setQty(max);
+    }
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s1' },
+      h('h2', { id: 'h-s1' }, h('span', { class: 'num' }, '1'), tr('step1')),
+      field({ id: 'student', label: tr('student'), required: true, autocomplete: 'off', maxlength: 80, spellcheck: false,
+        hint: tr('studentHint', { max: I.maxPerStudent }), after: studentStatus,
+        onInput: function (e) { S.student = e.target.value; S.studentRemaining = null; studentStatus.textContent = ''; clearErr('student'); clearTimeout(checkTimer); checkTimer = setTimeout(checkStudent, 900); updateQty(); },
+        onBlur: function () { clearTimeout(checkTimer); checkStudent(); } }),
+      h('div', { class: 'field', 'data-field': 'qty' },
+        h('p', { class: 'legend', id: 'qty-legend' }, tr('qty')),
+        h('p', { class: 'hint' }, tr('qtyHint', { min: I.minQty, max: I.maxQty })),
+        qtyWrap,
+        h('p', { class: 'err', id: 'qty-err', hidden: true, role: 'alert' }))));
+    updateQty();
+
+    // 2 – Gäste
+    var ticketList = h('div', { id: 'tickets' });
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s2' },
+      h('h2', { id: 'h-s2' }, h('span', { class: 'num' }, '2'), tr('step2')), ticketList));
+
+    function renderTickets() {
+      ticketList.textContent = '';
+      S.tickets.forEach(function (t, i) { ticketList.appendChild(ticketBox(t, i)); });
+    }
+    function ticketBox(t, i) {
+      var p = 't' + i;
+      var consentWrap = h('div', { class: 'field', 'data-field': 'tickets.' + i + '.consent', hidden: !t.allergies.trim() },
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', id: p + '-consent', checked: t.consent, 'aria-describedby': p + '-consent-err',
+            onchange: function (e) { t.consent = e.target.checked; clearErr('tickets.' + i + '.consent'); } }),
+          h('span', null, tr('consent'), h('span', { class: 'req', 'aria-hidden': 'true' }, ' *'))),
+        h('p', { class: 'err', id: p + '-consent-err', hidden: true, role: 'alert' }));
+      var foodName = p + '-food';
+      function foodChoice(val, label) {
+        return h('label', { class: 'choice' },
+          h('input', { type: 'radio', name: foodName, value: val, checked: t.food === val, onchange: function () { t.food = val; clearErr('tickets.' + i + '.food'); } }),
+          h('span', null, h('b', null, label)));
+      }
+      return h('div', { class: 'ticket-box' },
+        h('h3', null, h('span', null, tr('ticketN', { n: i + 1 })),
+          i > 0 ? h('button', { type: 'button', class: 'linkbtn', onclick: function () {
+            var prev = S.tickets[i - 1];
+            t.food = prev.food; t.allergies = prev.allergies; t.consent = prev.consent;
+            renderTickets();
+            var el = document.getElementById(p + '-guest'); if (el) el.focus();
+          } }, tr('copyPrev')) : null),
+        field({ id: p + '-guest', field: 'tickets.' + i + '.guest', label: tr('guest'), hint: tr('guestHint'), required: true, autocomplete: i === 0 ? 'name' : 'off', maxlength: 80, value: t.guest,
+          onInput: function (e) { t.guest = e.target.value; clearErr('tickets.' + i + '.guest'); } }),
+        h('div', { class: 'field', 'data-field': 'tickets.' + i + '.food', role: 'radiogroup', 'aria-labelledby': p + '-food-l' },
+          h('p', { class: 'legend', id: p + '-food-l' }, tr('food'), h('span', { class: 'req', 'aria-hidden': 'true' }, ' *')),
+          h('div', { class: 'choices two' }, foodChoice('all', tr('foodAll')), foodChoice('veg', tr('foodVeg'))),
+          h('p', { class: 'err', hidden: true, role: 'alert' })),
+        field({ id: p + '-allergies', field: 'tickets.' + i + '.allergies', label: tr('allergies'), hint: tr('allergiesHint'), textarea: true, maxlength: 300, value: t.allergies,
+          onInput: function (e) { t.allergies = e.target.value; var show = !!t.allergies.trim(); consentWrap.hidden = !show; if (!show) { t.consent = false; $('#' + p + '-consent').checked = false; } } }),
+        consentWrap);
+    }
+    function setQty(n) {
+      S.qty = n;
+      while (S.tickets.length < n) S.tickets.push(blankTicket());
+      S.tickets.length = n;
+      clearErr('qty');
+      renderTickets(); updateTotals();
+      Array.prototype.forEach.call(qtyWrap.querySelectorAll('input'), function (r) { r.checked = Number(r.value) === n; });
+    }
+    renderTickets();
+
+    // 3 – Kontakt
+    function bind(key) { return function (e) { S[key] = e.target.value; clearErr(key); }; }
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s3' },
+      h('h2', { id: 'h-s3' }, h('span', { class: 'num' }, '3'), tr('step3')),
+      field({ id: 'name', label: tr('name'), required: true, autocomplete: 'name', maxlength: 80, onInput: bind('name') }),
+      field({ id: 'email', label: tr('email'), hint: tr('emailHint'), type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: false, required: true, maxlength: 254, onInput: bind('email') }),
+      field({ id: 'email2', label: tr('email2'), type: 'email', inputmode: 'email', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, required: true, maxlength: 254, onInput: bind('email2') }),
+      field({ id: 'phone', label: tr('phone'), hint: tr('phoneHint'), type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 30, onInput: bind('phone') }),
+      h('details', { class: 'more' },
+        h('summary', null, tr('billing')),
+        field({ id: 'billName', label: tr('billName'), autocomplete: 'billing name', maxlength: 100, onInput: bind('billName') }),
+        field({ id: 'billAddress', label: tr('billAddress'), textarea: true, autocomplete: 'billing street-address', maxlength: 300, onInput: bind('billAddress') })),
+      // Spamschutz: verstecktes Feld, das Menschen nicht sehen
+      h('div', { 'aria-hidden': 'true', style: 'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden' },
+        h('label', { for: 'website' }, 'Website'),
+        h('input', { id: 'website', name: 'website', type: 'text', tabindex: '-1', autocomplete: 'off', oninput: function (e) { S.website = e.target.value; } }))));
+
+    // 4 – Bezahlung
+    function payChoice(val, label, desc) {
+      return h('label', { class: 'choice' },
+        h('input', { type: 'radio', name: 'method', value: val, checked: S.method === val, onchange: function () { S.method = val; clearErr('method'); } }),
+        h('span', null, h('b', null, label), h('small', null, desc)));
+    }
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s4' },
+      h('h2', { id: 'h-s4' }, h('span', { class: 'num' }, '4'), tr('step4')),
+      h('div', { class: 'field', 'data-field': 'method', role: 'radiogroup', 'aria-labelledby': 'h-s4' },
+        h('div', { class: 'choices' },
+          payChoice('bank', tr('bank'), tr('bankDesc', { days: I.paymentDays })),
+          I.methods.indexOf('paypal') >= 0 ? payChoice('paypal', tr('paypal'), I.paypalMode === 'automatisch' ? tr('paypalDescApi') : tr('paypalDescMe')) : null),
+        h('p', { class: 'err', hidden: true, role: 'alert' }))));
+
+    // 5 – Übersicht
+    var sumList = h('ul', { class: 'sumlist' });
+    var submitBtn = h('button', { type: 'submit', class: 'btn block', id: 'submit' }, tr('submit'));
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s5' },
+      h('h2', { id: 'h-s5' }, h('span', { class: 'num' }, '5'), tr('step5')),
+      sumList,
+      h('p', { class: 'hint' }, tr('legalNote') + ' ',
+        h('a', { href: link({ v: 'privacy' }), target: '_blank', rel: 'noopener' }, tr('privacy')), ' · ',
+        h('a', { href: link({ v: 'terms' }), target: '_blank', rel: 'noopener' }, tr('cancelPolicy'))),
+      h('p', { class: 'formerr', id: 'formerr', hidden: true, role: 'alert' }),
+      submitBtn));
+
+    // Leiste unten mit Gesamtpreis
+    var barTot = h('b', null, '');
+    var barQty = h('span', null, '');
+    var bar = h('div', { class: 'bar noprint', 'aria-live': 'polite' }, h('div', { class: 'wrap' },
+      h('div', { class: 'tot' }, barQty, barTot),
+      h('a', { class: 'btn small dark', href: '#h-s5', target: '_self', onclick: function (e) { e.preventDefault(); $('#h-s5').scrollIntoView({ behavior: 'smooth' }); } }, tr('step5') + ' ↓')));
+    document.body.classList.add('has-bar');
+    form.appendChild(bar);
+
+    function updateTotals() {
+      var total = S.qty * I.priceNum;
+      sumList.textContent = '';
+      sumList.appendChild(h('li', null, h('span', null, tr('ticketsX', { n: S.qty, product: I.product })), h('span', null, money(total))));
+      sumList.appendChild(h('li', { class: 'total' }, h('span', null, tr('total')), h('span', null, money(total))));
+      barQty.textContent = tr('ticketsX', { n: S.qty, product: I.product });
+      barTot.textContent = money(total);
+    }
+    updateTotals();
+
+    function validate() {
+      var errs = [];
+      function e(f, m) { errs.push({ field: f, msg: m }); }
+      if (!S.student.trim()) e('student', tr('required'));
+      else if (S.studentRemaining === 0) e('student', tr('studentNone', { max: I.maxPerStudent }));
+      S.tickets.forEach(function (t, i) {
+        var g = t.guest.trim().replace(/\s+/g, ' ');
+        if (!g) e('tickets.' + i + '.guest', tr('required'));
+        else if (g.length < 3 || g.split(' ').length < 2) e('tickets.' + i + '.guest', tr('guestInvalid'));
+        if (!t.food) e('tickets.' + i + '.food', tr('chooseOne'));
+        if (t.allergies.trim() && !t.consent) e('tickets.' + i + '.consent', tr('consentRequired'));
+      });
+      if (S.name.trim().length < 2) e('name', tr('required'));
+      var em = S.email.trim().toLowerCase();
+      if (!em) e('email', tr('required'));
+      else if (!/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i.test(em)) e('email', tr('emailInvalid'));
+      if (em && S.email2.trim().toLowerCase() !== em) e('email2', tr('emailMismatch'));
+      if (S.phone.trim() && !/^[+0-9][0-9 ()\/.-]{4,29}$/.test(S.phone.trim())) e('phone', tr('phoneInvalid'));
+      if (!S.method) e('method', tr('chooseOne'));
+      return errs;
+    }
+    function showErrs(errs) {
+      var first = null;
+      errs.forEach(function (x) { var w = setErr(x.field, x.msg); if (w && !first) first = w; });
+      if (first) {
+        first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var inp = first.querySelector('input:not([type=hidden]), textarea');
+        if (inp) setTimeout(function () { inp.focus({ preventScroll: true }); }, 350);
+      } else {
+        var fe = $('#formerr'); fe.textContent = errs[0] ? errs[0].msg : tr('fixErrors'); fe.hidden = false;
+      }
+    }
+    var busy = false;
+    function submit() {
+      if (busy) return; // Doppelklick-Schutz (zusätzlich zur Prüfung auf dem Server)
+      clearAllErrs();
+      var errs = validate();
+      if (errs.length) { showErrs(errs); return; }
+      busy = true;
+      submitBtn.disabled = true; submitBtn.textContent = tr('submitting');
+      var payload = {
+        lang: L, student: S.student, qty: S.qty,
+        tickets: S.tickets.map(function (t) { return { guest: t.guest, food: t.food, allergies: t.allergies, consent: !!t.consent }; }),
+        name: S.name, email: S.email, email2: S.email2, phone: S.phone, billName: S.billName, billAddress: S.billAddress,
+        method: S.method, website: S.website, submitId: S.submitId
+      };
+      rpc('api_placeOrder', payload).then(function (r) {
+        if (!r || !r.ok) {
+          busy = false; submitBtn.disabled = false; submitBtn.textContent = tr('submit');
+          if (r && r.field && document.querySelector('[data-field="' + r.field + '"]')) showErrs([{ field: r.field, msg: r.error }]);
+          else showErrs([{ field: '_', msg: (r && r.error) || tr('fixErrors') }]);
+          if (r && (r.code === 'soldout' || r.code === 'not_enough')) rpc('api_info', L).then(function (x) { if (x && x.ok) { I = x.info; updateQty(); } });
+          return;
+        }
+        document.body.classList.remove('has-bar');
+        if (r.order) { showOrder(r.order, { code: r.code, key: r.key }, true); return; }
+        rpc('api_getOrder', r.code, r.key, L).then(function (x) {
+          if (x && x.ok) showOrder(x.order, { code: r.code, key: r.key }, true);
+          else window.open(r.url, '_top');
+        });
+      }, function () {
+        busy = false; submitBtn.disabled = false; submitBtn.textContent = tr('submit');
+        showErrs([{ field: '_', msg: L === 'en' ? 'Connection problem. Please try again – your order will not be placed twice.' : 'Verbindungsproblem. Bitte nochmal versuchen – die Bestellung wird nicht doppelt angelegt.' }]);
+      });
+    }
+    return form;
+  }
+
+  /* ---------------- Bestellseite ---------------- */
+  function showOrder(o, params, justPlaced) {
+    B.view = 'order'; B.order = o; B.params = params;
+    viewOrder(justPlaced);
+    window.scrollTo(0, 0);
+  }
+  function kvRow(label, value, opts) {
+    opts = opts || {};
+    var btn = opts.copy !== false ? h('button', { type: 'button', class: 'btn ghost small', onclick: function (e) { copyText(opts.copyValue || value, e.currentTarget); } }, tr('copy')) : null;
+    return h('div', { class: 'kv-row' + (opts.key ? ' key' : '') }, h('dt', null, label), h('dd', null, value), btn);
+  }
+  function viewOrder(justPlaced) {
+    var o = B.order;
+    if (!o) {
+      mount([stage({ small: true, title: tr('orderTitle') }),
+        h('main', { class: 'wrap' }, h('section', { class: 'section notice' }, h('p', null, tr('orderNotFound')), h('a', { class: 'btn', href: link({}) }, tr('back'))))]);
+      return;
+    }
+    var main = h('main', { class: 'wrap' });
+    var url = link({ v: 'order', code: B.params.code, key: B.params.key }, o.lang || L);
+    main.appendChild(h('section', { class: 'stub' }, h('div', { class: 'stub-main' },
+      justPlaced ? h('p', { class: 'success', role: 'status', style: 'margin:0' }, '✓ ' + (L === 'en' ? 'Your order has been placed.' : 'Deine Bestellung ist eingegangen.')) : null,
+      h('div', null, h('p', { class: 'muted', style: 'margin:0' }, tr('orderCode')), h('p', { class: 'code', style: 'margin:2px 0 8px' }, o.code),
+        h('span', { class: 'pill ' + o.status }, tr('st_' + o.status)), o.test ? h('span', { class: 'pill test', style: 'margin-left:8px' }, tr('st_test')) : null),
+      h('dl', { class: 'kv', style: 'margin:0' },
+        h('div', { class: 'kv-row' }, h('dt', null, tr('total')), h('dd', null, o.qty + ' × ' + I.product + ' · ' + o.amount)),
+        h('div', { class: 'kv-row' }, h('dt', null, tr('student')), h('dd', null, o.student))),
+      h('p', { class: 'hint', style: 'margin:0' }, tr('saveLink') + ' ', h('a', { href: url }, L === 'en' ? 'Link to this page' : 'Link zu dieser Seite')))));
+
+    if (o.status === 'open') {
+      if (o.method === 'bank' && o.bank) main.appendChild(bankBox(o));
+      if (o.method === 'paypal') main.appendChild(paypalBox(o));
+    }
+    if (o.status === 'expired') main.appendChild(h('section', { class: 'section' }, h('p', null, tr('expiredText'))));
+    if (o.status === 'cancelled') main.appendChild(h('section', { class: 'section' }, h('p', null, tr('cancelledText'))));
+
+    var guests = h('ul', { class: 'guests' });
+    o.tickets.forEach(function (t) {
+      guests.appendChild(h('li', null, h('b', null, t.guest), h('span', null, tr('foodShort_' + t.food) + (t.allergies ? ' · ' + t.allergies : ''))));
+    });
+    var ticketsSection = h('section', { class: 'section' }, h('h2', null, tr('guests')), guests);
+    if (o.status === 'open') ticketsSection.appendChild(h('p', { class: 'hint', style: 'margin-top:12px' }, tr('ticketsAfterPay')));
+    if (o.status === 'paid' && window.ShopExt && ShopExt.tickets) ticketsSection = ShopExt.tickets(o, B.params) || ticketsSection;
+    main.appendChild(ticketsSection);
+    if (window.ShopExt && ShopExt.orderActions) add(main, ShopExt.orderActions(o, B.params));
+    mount([stage({ small: true, title: tr('orderTitle'), subtitle: I.event + ' · ' + I.date }), main]);
+  }
+  function bankBox(o) {
+    var b = o.bank;
+    var sec = h('section', { class: 'section' }, h('h2', null, tr('payBankTitle')));
+    if (b.missing) { sec.appendChild(h('p', null, tr('bankMissing'))); return sec; }
+    sec.appendChild(h('p', null, h('b', null, tr('dueBy', { date: o.due }))));
+    if (b.giroSvg) sec.appendChild(h('div', { class: 'giro' }, h('div', { class: 'qr', trustedHtml: b.giroSvg, role: 'img', 'aria-label': 'GiroCode' }), h('p', null, tr('girocode'))));
+    sec.appendChild(h('dl', { class: 'kv' },
+      kvRow(tr('holder'), b.holder),
+      kvRow(tr('iban'), b.iban, { copyValue: b.iban.replace(/\s/g, '') }),
+      b.bic ? kvRow(tr('bic'), b.bic) : null,
+      kvRow(tr('amount'), o.amount, { copyValue: b.amountNum.toFixed(2).replace('.', L === 'en' ? '.' : ',') }),
+      kvRow(tr('reference'), b.reference, { key: true })));
+    sec.appendChild(h('p', { class: 'hint' }, tr('referenceHint')));
+    return sec;
+  }
+  function paypalBox(o) {
+    var sec = h('section', { class: 'section' }, h('h2', null, tr('payPaypalTitle')), h('p', null, h('b', null, tr('dueBy', { date: o.due }))));
+    if (o.paypalMe) {
+      sec.appendChild(h('p', null, tr('paypalMeText', { code: o.code })));
+      sec.appendChild(h('dl', { class: 'kv' }, kvRow(tr('reference'), o.code, { key: true })));
+      sec.appendChild(h('a', { class: 'btn paypal block', href: o.paypalMe, target: '_blank', rel: 'noopener' }, tr('paypalMeBtn', { amount: o.amount })));
+    } else if (o.paypalApi && window.ShopExt && ShopExt.paypalButton) {
+      sec.appendChild(ShopExt.paypalButton(o, B.params));
+    } else {
+      sec.appendChild(h('p', null, tr('bankMissing')));
+    }
+    return sec;
+  }
+
+  /* ---------------- Impressum / Datenschutz / Storno ---------------- */
+  function viewLegal() {
+    var titles = { imprint: tr('imprint'), privacy: tr('privacy'), terms: tr('cancelPolicy') };
+    mount([stage({ small: true, title: titles[B.view] }),
+      h('main', { class: 'wrap' }, h('section', { class: 'section legal', trustedHtml: B.legalHtml || '' }),
+        h('p', null, h('a', { href: link({}) }, '← ' + tr('back'))))]);
+  }
+
+  /* ---------------- Start ---------------- */
+  window.Shop = { B: B, tr: tr, h: h, add: add, rpc: rpc, link: link, money: money, mount: mount, stage: stage, copyText: copyText, clientId: clientId, storage: storage, showOrder: showOrder };
+  function start() {
+    if (B.view === 'shop') viewShop();
+    else if (B.view === 'order') viewOrder(false);
+    else if (B.view === 'imprint' || B.view === 'privacy' || B.view === 'terms') viewLegal();
+    else if (window.ShopExt && ShopExt.views && ShopExt.views[B.view]) ShopExt.views[B.view]();
+    else if (B.view === 'error') mount([stage({ small: true }), h('main', { class: 'wrap' }, h('section', { class: 'section notice' }, h('p', null, B.error)))]);
+    else viewShop();
+  }
+  start();
+})();
+</script>

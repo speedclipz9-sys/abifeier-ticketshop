@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="<?= lang ?>">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <?!= include_('Styles') ?>
+</head>
+<body>
+  <div id="app"></div>
+  <noscript><p style="padding:24px">Bitte JavaScript aktivieren. / Please enable JavaScript.</p></noscript>
+  <script>var BOOT = <?!= bootJson ?>;</script>
+  <?!= include_('AppAdmin') ?>
+  <?!= include_('App') ?>
+</body>
+</html>
