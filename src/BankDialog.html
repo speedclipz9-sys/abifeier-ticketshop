@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<style>
+  body { font: 14px/1.45 Arial, Helvetica, sans-serif; color: #1a161b; margin: 0; padding: 4px 6px; }
+  textarea { width: 100%; height: 150px; font: 12px ui-monospace, Menlo, Consolas, monospace; border: 1px solid #bbb; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+  button { font: bold 14px Arial; padding: 9px 16px; border-radius: 6px; border: 0; background: #1a161b; color: #fff; cursor: pointer; margin: 8px 8px 8px 0; }
+  button.red { background: #ee001f; }
+  button:disabled { opacity: .5; cursor: progress; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #eee; vertical-align: top; font-size: 13px; }
+  th { background: #f3efe9; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-weight: bold; font-size: 12px; }
+  .match { background: #e6f4ec; color: #17734a; } .bad { background: #fde8ea; color: #b00018; } .info { background: #fff3c4; color: #8a5300; }
+  .muted { color: #6b6470; font-size: 12px; }
+  #msg { font-weight: bold; margin: 6px 0; }
+</style>
+</head>
+<body>
+  <p>1. Kontoauszug in der Banking-App als <b>CSV</b> exportieren, Datei mit einem Texteditor öffnen, alles markieren, kopieren und hier einfügen. (Text aus dem Online-Banking geht auch.)</p>
+  <textarea id="t" placeholder="Hier einfügen …"></textarea>
+  <button id="prev" onclick="preview()">2. Prüfen</button>
+  <div id="msg"></div>
+  <div id="out"></div>
+<script>
+  var items = [];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function eur(n) { return n == null ? '–' : n.toFixed(2).replace('.', ',') + ' €'; }
+  function preview() {
+    var b = document.getElementById('prev'); b.disabled = true;
+    document.getElementById('msg').textContent = 'Prüfe …';
+    google.script.run.withSuccessHandler(function (r) {
+      b.disabled = false; items = r.items;
+      var c = r.counts;
+      document.getElementById('msg').textContent = (c.match || 0) + ' passen · ' + ((c.wrongAmount || 0)) + ' Betrag falsch · ' + ((c.notfound || 0) + (c.nocode || 0)) + ' nicht gefunden/zugeordnet · ' + ((c.alreadyPaid || 0) + (c.duplicate || 0)) + ' doppelt';
+      var h = '<table><tr><th></th><th>Status</th><th>Code</th><th>Betrag</th><th>erwartet</th><th>Name</th><th>Zeile im Auszug</th></tr>';
+      items.forEach(function (it, i) {
+        var cls = it.status === 'match' ? 'match' : (it.status === 'wrongAmount' || it.status === 'alreadyPaid' || it.status === 'duplicate' || it.status === 'cancelled') ? 'bad' : 'info';
+        h += '<tr><td>' + (it.status === 'match' ? '<input type="checkbox" checked data-i="' + i + '">' : '') + '</td><td><span class="pill ' + cls + '">' + esc(it.label) + '</span>' + (it.test ? ' <span class="muted">Test</span>' : '') + (it.orderStatus === 'abgelaufen' ? ' <span class="muted">(abgelaufen)</span>' : '') +
+          '</td><td>' + esc(it.code) + '</td><td>' + eur(it.amount) + '</td><td>' + eur(it.expected) + '</td><td>' + esc(it.name) + '</td><td class="muted">' + esc(it.text) + '</td></tr>';
+      });
+      h += '</table>';
+      if (!items.length) h = '<p>Keine Zahlungseingänge mit Betrag gefunden.</p>';
+      else if (c.match) h += '<button class="red" id="book" onclick="book()">3. Markierte als bezahlt buchen (Tickets werden verschickt)</button>';
+      document.getElementById('out').innerHTML = h;
+    }).withFailureHandler(function (e) { b.disabled = false; document.getElementById('msg').textContent = 'Fehler: ' + e.message; }).menuBankPreview(document.getElementById('t').value);
+  }
+  function book() {
+    var entries = [];
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-i]:checked'), function (cb) { var it = items[+cb.getAttribute('data-i')]; entries.push({ code: it.code, amount: it.amount }); });
+    if (!entries.length || !confirm(entries.length + ' Bestellung(en) als bezahlt buchen?')) return;
+    var b = document.getElementById('book'); b.disabled = true;
+    document.getElementById('msg').textContent = 'Buche …';
+    google.script.run.withSuccessHandler(function (r) {
+      var bad = r.results.filter(function (x) { return !x.ok; });
+      document.getElementById('msg').textContent = '✓ ' + r.booked + ' gebucht.' + (bad.length ? ' Nicht gebucht: ' + bad.map(function (x) { return x.code + ' (' + x.error + ')'; }).join(', ') : '');
+      document.getElementById('out').innerHTML = '';
+    }).withFailureHandler(function (e) { b.disabled = false; document.getElementById('msg').textContent = 'Fehler: ' + e.message; }).menuBankBook(entries);
+  }
+</script>
+</body>
+</html>

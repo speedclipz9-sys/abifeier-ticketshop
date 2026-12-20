@@ -55,7 +55,7 @@
   }
 
   /* ---------- Rahmen mit Reitern ---------- */
-  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['mail', 'E-Mail']];
+  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['mail', 'E-Mail']];
   function dashboard(tab) {
     var panel = h('div', { id: 'panel', role: 'tabpanel' }, h('p', { class: 'muted' }, 'Lade …'));
     var tabs = h('div', { class: 'tabs', role: 'tablist' });
@@ -99,6 +99,7 @@
   };
 
   /* ---------- Bestellungen ---------- */
+  var STATUS_CLASS = { offen: 'open', bezahlt: 'paid', abgelaufen: 'expired', storniert: 'cancelled' };
   RENDER.orders = function (panel) {
     call('orders').then(function (r) {
       if (!r.ok) return fill(panel, errBox(r.error));
@@ -112,21 +113,130 @@
           if (!q) return true;
           return (o.code + ' ' + o.student + ' ' + o.name + ' ' + o.email).toLowerCase().indexOf(q) >= 0;
         }).forEach(function (o) {
-          body.appendChild(h('tr', null, h('td', null, h('b', null, o.code), h('br'), h('span', { class: 'muted' }, o.created)),
+          var detailRow = h('tr', { hidden: true }, h('td', { colspan: '5' }));
+          var tr = h('tr', { class: 'clickable', tabindex: '0', 'aria-expanded': 'false', onclick: toggle, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
+            h('td', null, h('b', null, o.code), h('br'), h('span', { class: 'muted' }, o.created)),
             h('td', null, o.name, h('br'), h('span', { class: 'muted' }, o.email)), h('td', null, o.student),
             h('td', null, o.qty + ' · ' + o.amount, h('br'), h('span', { class: 'muted' }, o.method)),
-            h('td', null, h('span', { class: 'pill ' + ({ offen: 'open', bezahlt: 'paid', abgelaufen: 'expired', storniert: 'cancelled' })[o.status] }, o.status), h('br'), h('span', { class: 'muted' }, o.due ? 'Frist ' + o.due : ''))));
+            h('td', null, h('span', { class: 'pill ' + STATUS_CLASS[o.status] }, o.status), h('br'), h('span', { class: 'muted' }, o.due && o.status === 'offen' ? 'Frist ' + o.due : '')));
+          function toggle() {
+            var open = detailRow.hidden;
+            detailRow.hidden = !open; tr.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) orderDetail(o.code, detailRow.firstChild, function () { RENDER.orders(panel); });
+          }
+          body.appendChild(tr); body.appendChild(detailRow);
         });
         if (!body.children.length) body.appendChild(h('tr', null, h('td', { colspan: '5', class: 'muted' }, 'Keine Bestellungen.')));
       }
       draw();
-      fill(panel, h('section', { class: 'section' },
+      var delMsg = h('p', { role: 'status', class: 'ok-msg' });
+      fill(panel, [h('section', { class: 'section' },
         h('div', { class: 'field' }, h('label', { for: 'osearch' }, 'Suchen (Code, Name, E-Mail, Abiturient/in)'),
-          h('input', { id: 'osearch', type: 'text', oninput: function (e) { q = e.target.value.toLowerCase().trim(); draw(); } })),
+          h('input', { id: 'osearch', type: 'text', value: q, oninput: function (e) { q = e.target.value.toLowerCase().trim(); draw(); } })),
         h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: showTest, onchange: function (e) { showTest = e.target.checked; draw(); } }), 'Testbestellungen zeigen'),
-        h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Code'), h('th', null, 'Besteller/in'), h('th', null, 'Abiturient/in'), h('th', null, 'Tickets'), h('th', null, 'Status'))), body)),
-        h('p', { class: 'hint' }, 'Bezahlt buchen, stornieren usw. geht über das Menü im Google Sheet (kommt in Etappe 3).')));
+        h('p', { class: 'hint' }, 'Auf eine Bestellung tippen für Details und Aktionen.'),
+        h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Code'), h('th', null, 'Besteller/in'), h('th', null, 'Abiturient/in'), h('th', null, 'Tickets'), h('th', null, 'Status'))), body))),
+        h('section', { class: 'section' }, h('h2', null, 'Testbestellungen löschen'),
+          h('p', { class: 'lead' }, 'Löscht nur Bestellungen, die als Test markiert sind, samt Tickets.'),
+          h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+            var c = prompt('Zum Bestätigen LÖSCHEN eintippen:');
+            if (c == null) return;
+            call('deleteTests', { confirm: c.trim().toUpperCase() }).then(function (x) {
+              delMsg.textContent = x.ok ? '✓ ' + x.orders + ' Testbestellungen gelöscht.' : x.error;
+              if (x.ok) setTimeout(function () { RENDER.orders(panel); }, 1200);
+            });
+          } }, 'Testbestellungen löschen …'), delMsg)]);
     }, function () {});
+  };
+
+  function orderDetail(code, cell, refresh) {
+    cell.textContent = '';
+    cell.appendChild(h('p', { class: 'muted' }, 'Lade …'));
+    call('orderDetail', { code: code }).then(function (r) {
+      cell.textContent = '';
+      if (!r.ok) { cell.appendChild(errBox(r.error)); return; }
+      var o = r.order;
+      var msg = h('p', { role: 'status', class: 'ok-msg' });
+      function act(label, action, payload, question, cls) {
+        return h('button', { type: 'button', class: 'btn small ' + (cls || 'dark'), onclick: function (e) {
+          if (question && !confirm(question)) return;
+          var b = e.currentTarget; busyBtn(b, true);
+          call(action, Object.assign({ code: o.code }, payload || {})).then(function (x) {
+            busyBtn(b, false);
+            if (!x.ok) { msg.className = 'err'; msg.textContent = x.error; return; }
+            msg.className = 'ok-msg';
+            msg.textContent = '✓ Erledigt.' + (x.mailed === true ? ' E-Mail verschickt.' : x.mailed === false ? ' E-Mail wartet in der Warteschlange.' : '') + (x.refundDue ? ' ACHTUNG: Bitte ' + o.amount + ' per ' + o.method + ' erstatten und danach „Erstattet“ klicken.' : '');
+            setTimeout(refresh, x.refundDue ? 4000 : 1500);
+          }, function () { busyBtn(b, false); });
+        } }, label);
+      }
+      var actions = h('div', { class: 'actions' });
+      if (o.status === 'offen' || o.status === 'abgelaufen') actions.appendChild(act('Als bezahlt buchen', 'markPaid', null, o.code + ': Zahlung über ' + o.amount + ' wirklich eingegangen? Der Gast bekommt dann die Tickets.', ''));
+      if (o.status === 'bezahlt') actions.appendChild(act('Tickets erneut senden', 'resend', null, 'Tickets erneut an ' + o.email + ' senden?'));
+      if (o.status !== 'storniert') actions.appendChild(act('Stornieren', 'cancel', null, o.code + ' stornieren? Der Gast bekommt eine E-Mail' + (o.status === 'bezahlt' ? ', und du musst ' + o.amount + ' selbst erstatten.' : '.'), 'ghost'));
+      if (o.status === 'storniert' && o.paidAt && !o.refundedAt) actions.appendChild(act('Als erstattet markieren', 'refunded', null, 'Hast du ' + o.amount + ' schon zurücküberwiesen? (Das Tool überweist nichts.)'));
+      var tlist = h('ul', { class: 'guests' }, r.tickets.map(function (t) {
+        return h('li', null, h('b', null, t.nr + '. ' + t.guest), h('span', null, t.food + (t.allergies ? ' · ' + t.allergies : '') + (t.checkin ? ' · eingelassen ' + t.checkin : '')),
+          (o.status === 'offen' || o.status === 'bezahlt') && !t.checkin ? h('button', { type: 'button', class: 'linkbtn', onclick: function () {
+            var n = prompt('Neuer Vor- und Nachname für Ticket ' + t.nr + ' (bisher: ' + t.guest + '):\nDas Ticket bekommt einen neuen QR-Code, der alte wird ungültig.');
+            if (!n) return;
+            call('rename', { ticketId: t.id, name: n }).then(function (x) { msg.className = x.ok ? 'ok-msg' : 'err'; msg.textContent = x.ok ? '✓ Name geändert.' + (x.mailed ? ' Neue Tickets verschickt.' : '') : x.error; if (x.ok) setTimeout(function () { orderDetail(code, cell, refresh); }, 1200); });
+          } }, 'Name ändern') : null);
+      }));
+      cell.appendChild(h('div', { class: 'detail' },
+        h('p', null, h('b', null, o.code), o.test ? ' (Test)' : '', ' · ', h('span', { class: 'pill ' + STATUS_CLASS[o.status] }, o.status), ' · ', o.qty + ' Tickets · ' + o.amount + ' · ' + o.method),
+        h('p', { class: 'hint' }, 'Bestellt ' + o.created + (o.status === 'offen' ? ' · Frist ' + o.due : '') + (o.paidAt ? ' · bezahlt ' + o.paidAt : '') + (o.refundedAt ? ' · erstattet ' + o.refundedAt : '')),
+        h('p', null, o.name + ' · ', h('a', { href: 'mailto:' + o.email }, o.email), o.phone ? ' · ' + o.phone : ''),
+        o.billName || o.billAddress ? h('p', { class: 'hint' }, 'Rechnung: ' + [o.billName, o.billAddress].filter(String).join(', ')) : null,
+        tlist,
+        o.note ? h('p', { class: 'hint', style: 'white-space:pre-line' }, o.note) : null,
+        actions, msg,
+        h('p', { class: 'hint' }, h('a', { href: o.url, target: '_blank', rel: 'noopener' }, 'Bestellseite des Gastes öffnen'))));
+    });
+  }
+
+  /* ---------- Kontoauszug ---------- */
+  RENDER.bank = function (panel) {
+    var ta = h('textarea', { id: 'bankta', rows: '8', spellcheck: 'false', placeholder: 'CSV-Export des Kontos hier einfügen …', style: 'font:13px ui-monospace,Menlo,Consolas,monospace' });
+    var out = h('div');
+    var msg = h('p', { role: 'status', class: 'ok-msg' });
+    var btn = h('button', { type: 'submit', class: 'btn dark' }, 'Prüfen');
+    fill(panel, h('form', { class: 'section', onsubmit: function (e) {
+      e.preventDefault(); busyBtn(btn, true, 'Prüfe …'); out.textContent = ''; msg.textContent = '';
+      call('bankPreview', { text: ta.value }).then(function (r) {
+        busyBtn(btn, false, 'Prüfen');
+        if (!r.ok) { msg.textContent = r.error; return; }
+        var c = r.counts;
+        msg.textContent = (c.match || 0) + ' passen · ' + (c.wrongAmount || 0) + ' Betrag falsch · ' + ((c.notfound || 0) + (c.nocode || 0)) + ' nicht gefunden · ' + ((c.alreadyPaid || 0) + (c.duplicate || 0)) + ' doppelt';
+        if (!r.items.length) { out.appendChild(h('p', { class: 'muted' }, 'Keine Zahlungseingänge gefunden.')); return; }
+        var boxes = [];
+        var tbody = h('tbody', null, r.items.map(function (it) {
+          var cls = it.status === 'match' ? 'match' : /wrongAmount|alreadyPaid|duplicate|cancelled/.test(it.status) ? 'bad' : 'info';
+          var cb = it.status === 'match' ? h('input', { type: 'checkbox', checked: true, 'aria-label': 'buchen ' + it.code }) : null;
+          if (cb) boxes.push({ cb: cb, it: it });
+          var eur = function (n) { return n == null ? '–' : S().money(n); };
+          return h('tr', null, h('td', null, cb), h('td', null, h('span', { class: 'pill ' + cls }, it.label), it.test ? ' Test' : '', it.orderStatus === 'abgelaufen' ? ' (abgelaufen)' : ''),
+            h('td', null, it.code || '–', it.name ? h('br') : null, it.name ? h('span', { class: 'muted' }, it.name) : null),
+            h('td', null, eur(it.amount), it.expected != null && it.status !== 'match' ? h('span', { class: 'muted' }, ' (erwartet ' + eur(it.expected) + ')') : null),
+            h('td', { class: 'muted', style: 'font-size:12px' }, it.text));
+        }));
+        var bookBtn = h('button', { type: 'button', class: 'btn', onclick: function () {
+          var entries = boxes.filter(function (b) { return b.cb.checked; }).map(function (b) { return { code: b.it.code, amount: b.it.amount }; });
+          if (!entries.length || !confirm(entries.length + ' Bestellung(en) als bezahlt buchen? Die Gäste bekommen ihre Tickets.')) return;
+          busyBtn(bookBtn, true, 'Buche …');
+          call('bankBook', { entries: entries }).then(function (x) {
+            var bad = x.results.filter(function (y) { return !y.ok; });
+            out.textContent = '';
+            msg.textContent = '✓ ' + x.booked + ' gebucht.' + (bad.length ? ' Nicht gebucht: ' + bad.map(function (y) { return y.code + ' (' + y.error + ')'; }).join(', ') : '');
+          }, function () { busyBtn(bookBtn, false, 'Markierte buchen'); });
+        } }, 'Markierte als bezahlt buchen');
+        out.appendChild(h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Status'), h('th', null, 'Code'), h('th', null, 'Betrag'), h('th', null, 'Zeile'))), tbody)));
+        if (boxes.length) out.appendChild(h('p', null, bookBtn));
+      }, function () { busyBtn(btn, false, 'Prüfen'); });
+    } },
+      h('h2', null, 'Kontoauszug abgleichen'),
+      h('p', { class: 'lead' }, 'Im Online-Banking die Umsätze als CSV exportieren, die Datei mit einem Texteditor öffnen, alles kopieren und hier einfügen. Gebucht wird erst, wenn du bestätigst.'),
+      h('div', { class: 'field' }, h('label', { for: 'bankta' }, 'Kontoauszug'), ta), btn, msg, out));
   };
 
   /* ---------- Einstellungen ---------- */

@@ -81,7 +81,11 @@ var TEXTS_ = {
       cancelledText: 'Diese Bestellung wurde storniert.',
       guests: 'Gäste', foodShort_all: 'isst alles', foodShort_veg: 'vegetarisch/vegan',
       orderNotFound: 'Diese Bestellung haben wir nicht gefunden. Bitte nutze den Link aus deiner E-Mail.',
-      reload: 'Neu laden'
+      reload: 'Neu laden',
+      ticketFor: 'Ticket für', showAtEntrance: 'Am Einlass vorzeigen',
+      yourTickets: 'Deine Tickets', printTickets: 'Drucken oder als PDF speichern',
+      ticketHint: 'Zeig den QR-Code am Eingang vor – auf dem Handy oder ausgedruckt. Jedes Ticket gilt für eine Person. Tipp: Mach einen Screenshot, dann hast du es auch ohne Internet.',
+      checkedIn: 'Eingelassen'
     },
     err: {
       generic: 'Da ist leider etwas schiefgelaufen. Bitte versuch es gleich noch einmal. Wenn es wieder passiert, schreib uns an {email}.',
@@ -124,7 +128,21 @@ var TEXTS_ = {
       order_received_test: 'Hinweis: Das ist eine TESTBESTELLUNG. Bitte nichts bezahlen.',
       giro_hint: 'Oder scanne diesen GiroCode mit deiner Banking-App:',
       tbl_code: 'Bestellcode', tbl_student: 'Abiturient/in', tbl_tickets: 'Tickets', tbl_total: 'Gesamt',
-      tbl_holder: 'Kontoinhaber', tbl_iban: 'IBAN', tbl_bic: 'BIC', tbl_amount: 'Betrag', tbl_ref: 'Verwendungszweck'
+      tbl_holder: 'Kontoinhaber', tbl_iban: 'IBAN', tbl_bic: 'BIC', tbl_amount: 'Betrag', tbl_ref: 'Verwendungszweck',
+      ticketsBtn: 'Tickets ansehen',
+      paid_subject: 'Deine Tickets – {event} ({code})',
+      paid_title: 'Zahlung erhalten – hier sind deine Tickets!',
+      paid_title_resend: 'Deine Tickets',
+      paid_intro: 'Hallo {name},<br>danke, wir haben deine Zahlung über {amount} erhalten. Hier sind deine Tickets für die {event}:',
+      paid_resend: 'Hallo {name},<br>hier sind deine Tickets für die {event} (aktuelle Fassung – ältere Tickets dieser Bestellung gelten ggf. nicht mehr):',
+      paid_entry: 'Zeig den QR-Code am Eingang vor – auf dem Handy oder ausgedruckt. Jedes Ticket gilt für eine Person.',
+      paid_pdf: 'Im Anhang findest du alle Tickets auch als PDF zum Ausdrucken.',
+      paid_change: 'Du möchtest ein Ticket auf eine andere Person umschreiben oder stornieren? Antworte einfach auf diese E-Mail.',
+      cancelled_subject: 'Deine Bestellung {code} wurde storniert',
+      cancelled_title: 'Bestellung storniert',
+      cancelled_text: 'Hallo {name},<br>deine Bestellung {code} für die {event} wurde storniert. Die Tickets sind nicht mehr gültig.',
+      cancelled_refund: 'Den Betrag von <b>{amount}</b> überweisen wir dir in den nächsten Tagen zurück – auf dem Weg, auf dem du bezahlt hast.',
+      cancelled_nopay: 'Du musst nichts bezahlen.'
     }
   },
 
@@ -205,7 +223,11 @@ var TEXTS_ = {
       cancelledText: 'This order has been cancelled.',
       guests: 'Guests', foodShort_all: 'eats everything', foodShort_veg: 'vegetarian/vegan',
       orderNotFound: 'We could not find this order. Please use the link from your email.',
-      reload: 'Reload'
+      reload: 'Reload',
+      ticketFor: 'Ticket for', showAtEntrance: 'Show at the entrance',
+      yourTickets: 'Your tickets', printTickets: 'Print or save as PDF',
+      ticketHint: 'Show the QR code at the entrance – on your phone or printed. Each ticket admits one person. Tip: take a screenshot so you have it offline too.',
+      checkedIn: 'Checked in'
     },
     err: {
       generic: 'Sorry, something went wrong. Please try again in a moment. If it happens again, email us at {email}.',
@@ -248,7 +270,21 @@ var TEXTS_ = {
       order_received_test: 'Note: this is a TEST ORDER. Please do not pay.',
       giro_hint: 'Or scan this GiroCode with your banking app:',
       tbl_code: 'Order code', tbl_student: 'Graduating student', tbl_tickets: 'Tickets', tbl_total: 'Total',
-      tbl_holder: 'Account holder', tbl_iban: 'IBAN', tbl_bic: 'BIC', tbl_amount: 'Amount', tbl_ref: 'Payment reference'
+      tbl_holder: 'Account holder', tbl_iban: 'IBAN', tbl_bic: 'BIC', tbl_amount: 'Amount', tbl_ref: 'Payment reference',
+      ticketsBtn: 'View tickets',
+      paid_subject: 'Your tickets – {event} ({code})',
+      paid_title: 'Payment received – here are your tickets!',
+      paid_title_resend: 'Your tickets',
+      paid_intro: 'Hello {name},<br>thank you, we have received your payment of {amount}. Here are your tickets for {event}:',
+      paid_resend: 'Hello {name},<br>here are your tickets for {event} (current version – older tickets of this order may no longer be valid):',
+      paid_entry: 'Show the QR code at the entrance – on your phone or printed. Each ticket admits one person.',
+      paid_pdf: 'All tickets are also attached as a PDF for printing.',
+      paid_change: 'Want to transfer a ticket to someone else or cancel? Just reply to this email.',
+      cancelled_subject: 'Your order {code} has been cancelled',
+      cancelled_title: 'Order cancelled',
+      cancelled_text: 'Hello {name},<br>your order {code} for {event} has been cancelled. The tickets are no longer valid.',
+      cancelled_refund: 'We will refund <b>{amount}</b> within the next few days, using the same method you paid with.',
+      cancelled_nopay: 'You do not need to pay anything.'
     }
   }
 };

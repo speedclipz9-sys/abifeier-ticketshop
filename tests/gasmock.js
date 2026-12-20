@@ -165,7 +165,9 @@ function createEnv(opts) {
     deleteSheet(s) { state.sheets = state.sheets.filter((x) => x !== s); },
     getActiveSheet() { return state.activeSheet || state.sheets[0]; },
     getActiveRange() { return state.activeRange || null; },
-    getUrl() { return 'https://docs.google.com/spreadsheets/d/TEST/edit'; }
+    getUrl() { return 'https://docs.google.com/spreadsheets/d/TEST/edit'; },
+    getEditors() { return toCtxArray((state.editors || []).map((e) => ({ getEmail() { return e; } }))); },
+    setActiveSheet(s) { state.activeSheet = s; return s; }
   });
   state.sheets.push(makeSheet('Tabellenblatt1'));
 

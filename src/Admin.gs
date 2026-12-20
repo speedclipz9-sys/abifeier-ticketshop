@@ -12,8 +12,39 @@ var ADMIN_ACTIONS_ = {
   savePaypal: function (p) { return adminSavePaypal_(p); },
   orders: function () { return adminOrders_(); },
   testMail: function (p) { return adminTestMail_(p.to); },
-  processQueue: function () { return { ok: true, sent: processMailQueue_() }; }
+  processQueue: function () { return { ok: true, sent: processMailQueue_() }; },
+  orderDetail: function (p) { return adminOrderDetail_(p.code); },
+  markPaid: function (p) { return markPaid_(p.code, { by: 'Manager-Seite', source: 'von Hand', note: cleanLine_(p.note, 200) }); },
+  cancel: function (p) { return cancelOrder_(p.code, { by: 'Manager-Seite', source: 'Orga-Team', reason: p.reason, mail: p.mail !== false }); },
+  refunded: function (p) { return markRefunded_(p.code, { by: 'Manager-Seite' }); },
+  resend: function (p) { return resendTickets_(p.code, { by: 'Manager-Seite' }); },
+  rename: function (p) { return renameGuest_(p.ticketId, p.name, { by: 'Manager-Seite' }); },
+  bankPreview: function (p) { return bankPreview_(p.text); },
+  bankBook: function (p) { return bankBook_(p.entries, 'Manager-Seite (Kontoauszug)'); },
+  deleteTests: function (p) {
+    if (p.confirm !== 'LÖSCHEN') return { ok: false, error: 'Bitte zur Bestätigung LÖSCHEN eingeben.' };
+    return deleteTestOrders_('Manager-Seite');
+  }
 };
+
+function adminOrderDetail_(code) {
+  var o = findOrder_(code);
+  if (!o) return { ok: false, error: 'Bestellung nicht gefunden.' };
+  var d = function (x) { return x instanceof Date ? fd_(x, 'dd.MM.yyyy HH:mm') : ''; };
+  return {
+    ok: true,
+    order: {
+      code: o.code, status: o.status, test: isTest_(o), created: d(o.created), due: d(o.due), paidAt: d(o.paidAt),
+      refundedAt: d(o.refundedAt), remindedAt: d(o.remindedAt), lang: o.lang, student: o.student, name: o.name, email: o.email,
+      phone: o.phone, billName: o.billName, billAddress: o.billAddress, qty: Number(o.qty), amount: money_(o.amount, 'de'),
+      amountNum: Number(o.amount), method: o.method, note: o.note, ppOrderId: o.ppOrderId, ppCaptureId: o.ppCaptureId,
+      url: orderUrl_(o.code, o.key, lang_(o.lang))
+    },
+    tickets: ticketsOf_(o.code).map(function (t) {
+      return { id: t.id, nr: Number(t.nr), guest: t.guest, food: t.food, allergies: t.allergies, checkin: d(t.checkin) };
+    })
+  };
+}
 
 function statsFor_(orders, tickets, test) {
   var st = { paidQty: 0, openQty: 0, revenue: 0, openAmount: 0, orders: 0, byStatus: {}, foodAll: 0, foodVeg: 0, foodAllPaid: 0, foodVegPaid: 0, allergies: [], refundsDue: 0 };

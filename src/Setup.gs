@@ -135,17 +135,7 @@ function cronHourly() {
 /* ------------------------------ Menü ------------------------------ */
 
 function onOpen() {
-  var ui = SpreadsheetApp.getUi();
-  var m = ui.createMenu('🎟️ Ticketshop')
-    .addItem('Manager-Seite öffnen', 'menuOpenManager')
-    .addItem('Zugangscodes anzeigen', 'menuShowCodes')
-    .addSeparator();
-  if (typeof addMenuItemsMore_ === 'function') m = addMenuItemsMore_(m, ui);
-  m.addSeparator()
-    .addItem('E-Mail-Warteschlange jetzt senden', 'menuProcessQueue')
-    .addItem('Zugangscodes neu erzeugen', 'menuRegenerateCodes')
-    .addItem('Einrichten / reparieren', 'setup')
-    .addToUi();
+  buildMenu_(SpreadsheetApp.getUi()).addToUi();
 }
 
 /** Menüfunktionen funktionieren nur im Google Sheet (nicht über die Web-App). */

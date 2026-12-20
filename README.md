@@ -8,7 +8,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 - Nach der Zahlung kommen die Tickets mit QR-Code per E-Mail.
 - Am Eingang scannt das Team die QR-Codes mit der normalen Handykamera.
 
-**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick).
+**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md).
 
 ## Stand
 
@@ -16,7 +16,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 |---|---|---|
 | 1 | Grundgerüst, `setup()`, Einstellungen, Startseite mit Verfügbarkeit, Manager-Seite | ✅ fertig |
 | 2 | Bestellformular, Prüfung, Speicherung, Bestellseite, E-Mail „Bestellung eingegangen“ | ✅ fertig |
-| 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR | offen |
+| 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR (Seite, Mail, PDF), Storno/Erstattung/Umschreiben, Exporte | ✅ fertig |
 | 4 | Einlass | offen |
 | 5 | PayPal (Sandbox, dann live) | offen |
 | 6 | Automatik: Erinnerungen, Ablauf, Warteliste, Storno/Umschreiben durch Gäste | offen |
@@ -31,7 +31,10 @@ src/                 ← wird mit clasp zu Google hochgeladen
   Texts.gs           ALLE Texte (Webseite, Fehlermeldungen, E-Mails) DE + EN
   Settings.gs        Einstellungen lesen/prüfen/speichern, Verkaufszeitraum
   Orders.gs          Verfügbarkeit, Prüfung, Bestellung speichern (mit Sperre)
-  Mail.gs            E-Mails, Tageskontingent, Warteschlange
+  Mail.gs, MailMore.gs  E-Mails, Tageskontingent, Warteschlange
+  Payments.gs        bezahlt buchen, Storno, Erstattung, Umschreiben, Kontoauszug-Abgleich
+  Qr.gs              QR als SVG/PNG, GiroCode (EPC), Tickets, PDF
+  Menu.gs            Menü im Sheet, Exporte, Schalter
   Admin.gs           Manager-Seite (Übersicht, Einstellungen, Abiturientenliste)
   Auth.gs            Admin-/Team-Code, Sperre nach Fehlversuchen
   Web.gs             doGet und alle öffentlichen api_*-Funktionen
@@ -41,6 +44,7 @@ src/                 ← wird mit clasp zu Google hochgeladen
   QrLib.gs           QR-Code-Bibliothek (qrcode-generator, MIT), mitgeliefert
   Logo.gs            Logo als eingebettetes Bild
   Index.html, Styles.html, App.html, AppAdmin.html   Webseite (ohne Framework)
+  BankDialog.html    Kontoauszug-Dialog im Sheet
 tests/               automatische Tests mit nachgebauten Google-Diensten
 dev/server.js        lokale Vorschau: npm run dev → http://localhost:8080
 docs/                Anleitungen

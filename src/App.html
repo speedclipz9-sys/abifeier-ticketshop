@@ -461,7 +461,7 @@
     }
     var main = h('main', { class: 'wrap' });
     var url = link({ v: 'order', code: B.params.code, key: B.params.key }, o.lang || L);
-    main.appendChild(h('section', { class: 'stub' }, h('div', { class: 'stub-main' },
+    main.appendChild(h('section', { class: 'stub' + (o.status === 'paid' ? ' noprint' : '') }, h('div', { class: 'stub-main' },
       justPlaced ? h('p', { class: 'success', role: 'status', style: 'margin:0' }, '✓ ' + (L === 'en' ? 'Your order has been placed.' : 'Deine Bestellung ist eingegangen.')) : null,
       h('div', null, h('p', { class: 'muted', style: 'margin:0' }, tr('orderCode')), h('p', { class: 'code', style: 'margin:2px 0 8px' }, o.code),
         h('span', { class: 'pill ' + o.status }, tr('st_' + o.status)), o.test ? h('span', { class: 'pill test', style: 'margin-left:8px' }, tr('st_test')) : null),
@@ -483,10 +483,35 @@
     });
     var ticketsSection = h('section', { class: 'section' }, h('h2', null, tr('guests')), guests);
     if (o.status === 'open') ticketsSection.appendChild(h('p', { class: 'hint', style: 'margin-top:12px' }, tr('ticketsAfterPay')));
-    if (o.status === 'paid' && window.ShopExt && ShopExt.tickets) ticketsSection = ShopExt.tickets(o, B.params) || ticketsSection;
+    if (o.status === 'paid') ticketsSection = ticketCards(o);
     main.appendChild(ticketsSection);
     if (window.ShopExt && ShopExt.orderActions) add(main, ShopExt.orderActions(o, B.params));
     mount([stage({ small: true, title: tr('orderTitle'), subtitle: I.event + ' · ' + I.date }), main]);
+  }
+  function ticketCards(o) {
+    var sec = h('section', { class: 'section tickets' },
+      h('h2', null, tr('yourTickets')),
+      h('p', { class: 'success noprint', role: 'status', style: 'margin:0 0 12px' }, '✓ ' + tr('paidText')),
+      h('p', { class: 'hint noprint' }, tr('ticketHint')),
+      h('button', { type: 'button', class: 'btn ghost small noprint', onclick: function () { window.print(); } }, '🖨 ' + tr('printTickets')));
+    o.tickets.forEach(function (t, i) {
+      sec.appendChild(h('article', { class: 'tk', 'aria-label': tr('ticketFor') + ' ' + t.guest },
+        h('div', { class: 'tk-head' },
+          h('div', null, h('p', { class: 'tk-event' }, I.event), h('p', { class: 'tk-org' }, I.org)),
+          h('img', { src: B.logoLight, alt: '', class: 'tk-logo' })),
+        h('div', { class: 'tk-body' },
+          h('div', { class: 'tk-info' },
+            h('p', { class: 'tk-label' }, tr('ticketFor')),
+            h('p', { class: 'tk-name' }, t.guest),
+            h('p', { class: 'tk-label' }, tr('when')), h('p', null, I.date, h('br'), I.time),
+            h('p', { class: 'tk-label' }, tr('where')), h('p', null, I.venue, h('br'), I.address),
+            h('p', { class: 'tk-meta' }, o.code + ' · Ticket ' + (i + 1) + '/' + o.tickets.length + ' · ' + t.shortId),
+            t.checkedIn ? h('span', { class: 'pill expired' }, tr('checkedIn')) : null),
+          h('div', { class: 'tk-qr' },
+            h('div', { class: 'qr', trustedHtml: t.qrSvg, role: 'img', 'aria-label': 'QR-Code ' + t.guest }),
+            h('p', null, tr('showAtEntrance'))))));
+    });
+    return sec;
   }
   function bankBox(o) {
     var b = o.bank;
