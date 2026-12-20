@@ -20,6 +20,7 @@ var ADMIN_ACTIONS_ = {
   resend: function (p) { return resendTickets_(p.code, { by: 'Manager-Seite' }); },
   rename: function (p) { return renameGuest_(p.ticketId, p.name, { by: 'Manager-Seite' }); },
   bankPreview: function (p) { return bankPreview_(p.text); },
+  checkinInfo: function () { return adminCheckinInfo_(); },
   bankBook: function (p) { return bankBook_(p.entries, 'Manager-Seite (Kontoauszug)'); },
   deleteTests: function (p) {
     if (p.confirm !== 'LÖSCHEN') return { ok: false, error: 'Bitte zur Bestätigung LÖSCHEN eingeben.' };

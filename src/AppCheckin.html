@@ -1,0 +1,208 @@
+<script>
+/* Einlass (?v=checkin). Nur für das Einlass-Team (Team-Code).
+   Ablauf: Handy-Kamera scannt den QR-Code des Gasts → diese Seite öffnet sich
+   mit ?ticket=… → großer Status → „Einchecken“. Die Anmeldung liegt im
+   localStorage, weil jeder Scan einen neuen Tab öffnet. */
+(function () {
+  'use strict';
+  window.ShopExt = window.ShopExt || {};
+  ShopExt.views = ShopExt.views || {};
+
+  var TOKEN_KEY = 'teamTok', NAME_KEY = 'teamName';
+  var token = null;
+  var stats = null;
+
+  function S() { return window.Shop; }
+  function h() { return S().h.apply(null, arguments); }
+  function ls() { try { return window.localStorage; } catch (e) { return null; } }
+  function lsGet(k) { var s = ls(); try { return s ? s.getItem(k) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { var s = ls(); try { if (s) { if (v == null) s.removeItem(k); else s.setItem(k, v); } } catch (e) { /* privat-Modus */ } }
+  function who() { return lsGet(NAME_KEY) || ''; }
+  function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* egal */ } }
+
+  function call(action, payload) {
+    return S().rpc('api_team', token, action, payload || {}, who()).then(function (r) {
+      if (r && !r.ok && r.code === 'session') { logout(true); throw new Error('session'); }
+      if (r && r.stats) { stats = r.stats; drawStats(); }
+      return r;
+    });
+  }
+  function logout(expired) {
+    token = null; lsSet(TOKEN_KEY, null);
+    loginView(expired ? 'Bitte melde dich erneut an.' : '');
+  }
+
+  /* ---------- Rahmen ---------- */
+  var statsEl = null;
+  function drawStats() {
+    if (!statsEl || !stats) return;
+    statsEl.textContent = 'Eingelassen: ' + stats.inside + ' / ' + stats.total + (stats.test ? ' (Test)' : '');
+  }
+  function frame(content, withBar) {
+    statsEl = h('span', { class: 'ci-count', role: 'status', 'aria-live': 'polite' });
+    var bar = h('div', { class: 'ci-bar' },
+      h('div', { class: 'wrap ci-bar-in' },
+        h('img', { src: S().B.logoLight, alt: '' }),
+        h('b', null, 'Einlass'),
+        withBar ? statsEl : null));
+    S().mount([bar, h('main', { class: 'wrap ci' }, content)]);
+    drawStats();
+  }
+
+  /* ---------- Anmeldung ---------- */
+  function loginView(msg, prefill) {
+    var input = h('input', { id: 'teamcode', type: 'password', autocomplete: 'current-password', autocapitalize: 'characters', spellcheck: 'false', maxlength: '60' });
+    if (prefill) input.value = prefill;
+    var err = h('p', { class: 'err', hidden: !msg, role: 'alert' }, msg || '');
+    var btn = h('button', { class: 'btn block', type: 'submit' }, 'Anmelden');
+    function submit(e) {
+      if (e) e.preventDefault();
+      err.hidden = true; btn.disabled = true; btn.textContent = 'Prüfe …';
+      S().rpc('api_teamLogin', input.value, S().clientId()).then(function (r) {
+        btn.disabled = false; btn.textContent = 'Anmelden';
+        if (!r.ok) { err.textContent = r.error; err.hidden = false; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+        token = r.token; lsSet(TOKEN_KEY, token);
+        home();
+      }, function () { btn.disabled = false; btn.textContent = 'Anmelden'; err.textContent = 'Keine Verbindung. Bitte nochmal versuchen.'; err.hidden = false; });
+    }
+    var form = h('form', { class: 'section', onsubmit: submit },
+      h('h2', null, 'Nur für das Einlass-Team'),
+      h('p', { class: 'lead' }, 'Du bist Gast? Dann musst du hier nichts tun – zeig deinen QR-Code einfach am Eingang vor. 🎉'),
+      h('div', { class: 'field' }, h('label', { for: 'teamcode' }, 'Team-Code'), input,
+        h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center;margin-top:8px' },
+          h('input', { type: 'checkbox', onchange: function (e) { input.type = e.target.checked ? 'text' : 'password'; } }), 'Code anzeigen'),
+        err),
+      btn);
+    frame(form, false);
+    if (prefill) submit(); else setTimeout(function () { input.focus(); }, 50);
+  }
+
+  /* ---------- Startseite des Teams: Ticket-Status + Suche ---------- */
+  var resultBox = null;
+  function home() {
+    var ticket = S().B.params && S().B.params.ticket;
+    resultBox = h('div', { id: 'ciresult', 'aria-live': 'assertive' });
+    frame([resultBox, searchSection(), settingsSection()], true);
+    if (ticket) lookup(ticket); else {
+      showIdle();
+      call('stats').catch(function () {});
+    }
+  }
+  function showIdle() {
+    resultBox.textContent = '';
+    resultBox.appendChild(h('section', { class: 'ci-panel idle' },
+      h('p', { class: 'ci-big' }, 'Bereit'),
+      h('p', null, 'Scanne den QR-Code des Gasts mit der Kamera-App deines Handys. Ohne Code: unten nach dem Namen suchen.')));
+  }
+  function loading() {
+    resultBox.textContent = '';
+    resultBox.appendChild(h('section', { class: 'ci-panel idle' }, h('p', { class: 'ci-big' }, 'Prüfe …')));
+  }
+  function lookup(id) {
+    loading();
+    return call('lookup', { ticket: id }).then(function (r) {
+      if (!r.ok) return showError(r.error);
+      showTicket(r.ticket);
+    }, function (e) { if (String(e && e.message) !== 'session') showError('Keine Verbindung. Bitte nochmal versuchen – oder auf der ausgedruckten Gästeliste abhaken.'); });
+  }
+  function showError(msg) {
+    resultBox.textContent = '';
+    resultBox.appendChild(h('section', { class: 'ci-panel bad' }, h('p', { class: 'ci-big' }, 'Fehler'), h('p', null, msg)));
+  }
+
+  var LABEL = { valid: '✓ Gültig', checkedin: '✓ Eingecheckt', already: 'Schon eingecheckt', unpaid: '✕ Nicht bezahlt', invalid: '✕ Ungültig' };
+  var CLS = { valid: 'ok', checkedin: 'done', already: 'warn', unpaid: 'bad', invalid: 'bad' };
+
+  function showTicket(t, note) {
+    resultBox.textContent = '';
+    var panel = h('section', { class: 'ci-panel ' + CLS[t.state] },
+      h('p', { class: 'ci-state' }, LABEL[t.state]),
+      t.guest ? h('p', { class: 'ci-name' }, t.guest) : null,
+      t.state === 'already' ? h('p', { class: 'ci-reason' }, 'um ' + t.checkin + ' Uhr (' + t.checkinDate + ')' + (t.checkinBy ? ' · ' + t.checkinBy : '') + '. Gleiches Ticket zweimal? Bitte Ausweis/Namen prüfen.') : null,
+      t.state === 'checkedin' ? h('p', { class: 'ci-reason' }, 'um ' + t.checkin + ' Uhr. Viel Spaß! 🎉') : null,
+      t.reason ? h('p', { class: 'ci-reason' }, t.reason) : null,
+      t.code ? h('p', { class: 'ci-meta' }, 'Ticket ' + t.nr + ' von ' + t.qty + ' · Bestellung ' + t.code + ' · Kürzel ' + t.shortId +
+        (t.student ? ' · Abiturient/in: ' + t.student : '') + (t.test ? ' · TEST' : '')) : null,
+      note ? h('p', { class: 'ci-meta' }, note) : null);
+    if (t.state === 'valid') {
+      var btn = h('button', { type: 'button', class: 'btn block ci-go', onclick: function () {
+        btn.disabled = true; btn.textContent = 'Checke ein …';
+        call('checkin', { ticket: t.ticketId }).then(function (r) {
+          if (r.ticket) { buzz(r.ok ? 120 : [80, 60, 80]); showTicket(r.ticket, r.ok ? null : r.error); }
+          else { btn.disabled = false; btn.textContent = 'Einchecken'; showError(r.error); }
+        }, function (e) { if (String(e && e.message) !== 'session') { btn.disabled = false; btn.textContent = 'Einchecken'; } });
+      } }, 'Einchecken');
+      panel.appendChild(btn);
+    } else {
+      buzz(t.state === 'checkedin' ? 0 : [80, 60, 80]);
+    }
+    if (t.state === 'checkedin' || t.state === 'already') {
+      var undo = h('button', { type: 'button', class: 'btn ghost small', onclick: function () {
+        if (t.state === 'already' && !window.confirm('Check-in von ' + t.guest + ' wirklich zurücknehmen?')) return;
+        undo.disabled = true;
+        call('undo', { ticket: t.ticketId }).then(function (r) {
+          if (r.ok) showTicket(r.ticket, 'Check-in zurückgenommen.'); else { undo.disabled = false; showError(r.error); }
+        }, function () { undo.disabled = false; });
+      } }, 'Rückgängig');
+      panel.appendChild(h('div', { class: 'ci-actions' }, undo));
+    }
+    resultBox.appendChild(panel);
+    resultBox.scrollIntoView({ block: 'start' });
+  }
+
+  /* ---------- Namenssuche ---------- */
+  function searchSection() {
+    var input = h('input', { id: 'ciq', type: 'search', autocomplete: 'off', spellcheck: 'false', placeholder: 'Name, Kürzel oder Bestellcode' });
+    var list = h('div', { class: 'ci-list', role: 'list' });
+    var btn = h('button', { type: 'submit', class: 'btn dark' }, 'Suchen');
+    function run(e) {
+      e.preventDefault();
+      if (input.value.trim().length < 2) { list.textContent = 'Bitte mindestens 2 Buchstaben eingeben.'; return; }
+      btn.disabled = true; list.textContent = 'Suche …';
+      call('search', { q: input.value }).then(function (r) {
+        btn.disabled = false; list.textContent = '';
+        if (!r.ok) { list.textContent = r.error; return; }
+        if (!r.results.length) { list.textContent = 'Nichts gefunden. Tipp: nur den Nachnamen eingeben.'; return; }
+        r.results.forEach(function (t) {
+          list.appendChild(h('button', { type: 'button', role: 'listitem', class: 'ci-item ' + CLS[t.state], onclick: function () {
+            S().B.params = { ticket: t.ticketId };
+            lookup(t.ticketId);
+          } },
+            h('b', null, t.guest),
+            h('span', null, LABEL[t.state] + (t.state === 'already' ? ' ' + t.checkin : '') + ' · ' + t.shortId + (t.student ? ' · ' + t.student : ''))));
+        });
+        if (r.more) list.appendChild(h('p', { class: 'hint' }, 'Mehr als 25 Treffer – bitte genauer suchen.'));
+      }, function () { btn.disabled = false; list.textContent = 'Keine Verbindung.'; });
+    }
+    return h('form', { class: 'section', role: 'search', onsubmit: run },
+      h('h2', null, 'Gast suchen'),
+      h('p', { class: 'hint' }, 'Wenn der QR-Code nicht klappt: Name des Gasts, Besteller/in oder Abiturient/in – oder das 6-stellige Kürzel unter dem QR-Code.'),
+      h('div', { class: 'ci-search' }, h('label', { for: 'ciq', class: 'sr' }, 'Suche'), input, btn),
+      list);
+  }
+
+  function settingsSection() {
+    var name = h('input', { id: 'ciwho', type: 'text', maxlength: '30', autocomplete: 'given-name', value: who() });
+    var msg = h('span', { class: 'hint', role: 'status' });
+    return h('details', { class: 'section ci-more' },
+      h('summary', null, 'Einstellungen & Abmelden'),
+      h('div', { class: 'field' }, h('label', { for: 'ciwho' }, 'Dein Vorname (erscheint im Protokoll, optional)'), name),
+      h('button', { type: 'button', class: 'btn small dark', onclick: function () { lsSet(NAME_KEY, name.value.trim().slice(0, 30) || null); msg.textContent = ' ✓ gespeichert'; } }, 'Speichern'), msg,
+      h('p', null, h('button', { type: 'button', class: 'btn small ghost', onclick: function () { logout(false); } }, 'Abmelden')));
+  }
+
+  /* ---------- Start ---------- */
+  ShopExt.views.checkin = function () {
+    token = lsGet(TOKEN_KEY);
+    var go = function (hash) {
+      var m = /(?:^|[#&])team=([A-Za-z0-9-]+)/.exec(hash || '');
+      if (token) home();
+      // Einrichtungs-Link aus der Manager-Seite (…#team=CODE): automatisch anmelden
+      else if (m) loginView('', m[1]);
+      else loginView('');
+    };
+    try { google.script.url.getLocation(function (loc) { go(loc && loc.hash); }); }
+    catch (e) { go(location.hash); }
+  };
+})();
+</script>

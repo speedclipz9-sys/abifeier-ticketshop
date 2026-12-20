@@ -55,7 +55,7 @@
   }
 
   /* ---------- Rahmen mit Reitern ---------- */
-  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['mail', 'E-Mail']];
+  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['checkin', 'Einlass'], ['mail', 'E-Mail']];
   function dashboard(tab) {
     var panel = h('div', { id: 'panel', role: 'tabpanel' }, h('p', { class: 'muted' }, 'Lade …'));
     var tabs = h('div', { class: 'tabs', role: 'tablist' });
@@ -344,6 +344,30 @@
         h('section', { class: 'section' }, h('h2', null, 'Tickets je Abiturient/in (max. ' + r.max + ')'),
           rows.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Name'), h('th', null, 'Tickets'))),
             h('tbody', null, rows.map(function (s) { return h('tr', null, h('td', null, s.name), h('td', null, s.taken + ' / ' + r.max)); })))) : h('p', { class: 'muted' }, 'Noch keine Namen.'))
+      ]);
+    }, function () {});
+  };
+
+  /* ---------- Einlass ---------- */
+  RENDER.checkin = function (panel) {
+    call('checkinInfo').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var codeEl = h('code', { class: 'bigcode' }, '•••• – antippen zum Anzeigen');
+      codeEl.addEventListener('click', function () { codeEl.textContent = r.teamCode; });
+      fill(panel, [
+        h('section', { class: 'section' }, h('h2', null, 'Einlass am Abend'),
+          h('div', { class: 'stats' }, stat(r.stats.inside, 'eingelassen'), stat(r.stats.total - r.stats.inside, 'noch erwartet'), stat(r.stats.total, 'bezahlte Tickets' + (r.stats.test ? ' (Test)' : ''))),
+          h('p', null, 'Team-Code: ', codeEl),
+          h('p', { class: 'hint' }, 'Den Team-Code gibst du nur den Leuten am Einlass. Neuer Code: im Sheet „🎟️ Ticketshop → Zugangscodes neu erzeugen“ (alle werden abgemeldet).')),
+        h('section', { class: 'section' }, h('h2', null, 'Handys einrichten'),
+          h('p', { class: 'lead' }, 'Jede Person am Einlass scannt diesen QR-Code einmal mit der Handy-Kamera. Dann ist das Handy angemeldet und öffnet bei jedem Ticket-Scan direkt die Prüfseite.'),
+          r.shopUrlMissing ? errBox('Die Web-App-Adresse fehlt noch (Einstellungen → Technik).') : null,
+          h('div', { class: 'ci-setup', trustedHtml: r.setupQrSvg }),
+          h('p', { class: 'hint' }, 'Diesen QR-Code nicht weitergeben – er enthält den Team-Code.')),
+        h('section', { class: 'section' }, h('h2', null, 'Zuletzt eingecheckt'),
+          r.recent.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Zeit'), h('th', null, 'Gast'), h('th', null, 'von'))),
+            h('tbody', null, r.recent.map(function (x) { return h('tr', null, h('td', null, x.time), h('td', null, x.guest), h('td', null, x.by)); })))) : h('p', { class: 'muted' }, 'Noch niemand.'),
+          h('p', null, h('button', { type: 'button', class: 'btn small ghost', onclick: function () { RENDER.checkin(panel); } }, 'Aktualisieren')))
       ]);
     }, function () {});
   };

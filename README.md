@@ -8,7 +8,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 - Nach der Zahlung kommen die Tickets mit QR-Code per E-Mail.
 - Am Eingang scannt das Team die QR-Codes mit der normalen Handykamera.
 
-**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md).
+**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md). **Einlass-Team:** [docs/EINLASS.md](docs/EINLASS.md) (So läuft der Abend).
 
 ## Stand
 
@@ -17,7 +17,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 | 1 | Grundgerüst, `setup()`, Einstellungen, Startseite mit Verfügbarkeit, Manager-Seite | ✅ fertig |
 | 2 | Bestellformular, Prüfung, Speicherung, Bestellseite, E-Mail „Bestellung eingegangen“ | ✅ fertig |
 | 3 | GiroCode, Buchen von Hand, Kontoauszug-Abgleich, Tickets mit QR (Seite, Mail, PDF), Storno/Erstattung/Umschreiben, Exporte | ✅ fertig |
-| 4 | Einlass | offen |
+| 4 | Einlass: Prüfseite mit Team-Code, Einchecken/Rückgängig, Namenssuche, Zähler, Handy-Einrichtung per QR | ✅ fertig |
 | 5 | PayPal (Sandbox, dann live) | offen |
 | 6 | Automatik: Erinnerungen, Ablauf, Warteliste, Storno/Umschreiben durch Gäste | offen |
 | 7 | Feinschliff: Englisch, Design, Datenschutzseiten, Anleitungen | offen |
@@ -37,13 +37,14 @@ src/                 ← wird mit clasp zu Google hochgeladen
   Menu.gs            Menü im Sheet, Exporte, Schalter
   Admin.gs           Manager-Seite (Übersicht, Einstellungen, Abiturientenliste)
   Auth.gs            Admin-/Team-Code, Sperre nach Fehlversuchen
+  Checkin.gs         Einlass: Ticket prüfen, einchecken, rückgängig, Suche
   Web.gs             doGet und alle öffentlichen api_*-Funktionen
   Setup.gs           setup(), Menü im Sheet, stündliche Automatik
   Legal.gs           Impressum, Datenschutz, Stornoregeln (Entwürfe)
   Store.gs, Util.gs  Tabellenzugriff, Hilfsfunktionen
   QrLib.gs           QR-Code-Bibliothek (qrcode-generator, MIT), mitgeliefert
   Logo.gs            Logo als eingebettetes Bild
-  Index.html, Styles.html, App.html, AppAdmin.html   Webseite (ohne Framework)
+  Index.html, Styles.html, App.html, AppAdmin.html, AppCheckin.html   Webseite (ohne Framework)
   BankDialog.html    Kontoauszug-Dialog im Sheet
 tests/               automatische Tests mit nachgebauten Google-Diensten
 dev/server.js        lokale Vorschau: npm run dev → http://localhost:8080
@@ -57,6 +58,7 @@ docs/                Anleitungen
 - Jeder Text wird mit `'` ins Sheet geschrieben. Formeln wie `=1+1` werden so nie ausgeführt, und `+49 …` bleibt unverändert.
 - Die Webseite setzt Gasteingaben nur als Text ein (`textContent`), E-Mails escapen alles.
 - Bestellseiten öffnen sich nur mit Code **und** geheimem 24-stelligem Schlüssel.
+- Die Einlass-Seite zeigt ohne Team-Anmeldung keine Ticketdaten. Wer als Gast den eigenen QR-Code scannt, sieht nur „Nur für das Einlass-Team“.
 - Geheimnisse (Admin-/Team-Code, PayPal-Zugangsdaten) liegen nur in den Script Properties.
 
 ## Entwickeln & testen

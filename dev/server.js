@@ -36,7 +36,8 @@ window.google = { script: { run: (function () {
     } });
   }
   return runner(null, null);
-})() } };
+})(),
+  url: { getLocation: function (cb) { var q = {}; new URLSearchParams(location.search).forEach(function (v, k) { q[k] = v; }); cb({ hash: location.hash.slice(1), parameter: q }); } } } };
 </script>`;
 
 http.createServer((req, res) => {

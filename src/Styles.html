@@ -76,7 +76,7 @@ a:hover { color: var(--red); }
 .field > label, .legend { display: block; font-weight: 650; margin: 0 0 6px; }
 .req { color: var(--red-d); margin-left: 2px; }
 .hint { margin: -2px 0 8px; font-size: 14px; color: var(--muted); }
-input[type=text], input[type=email], input[type=tel], input[type=password], input:not([type]), textarea, select {
+input[type=text], input[type=email], input[type=tel], input[type=password], input[type=search], input:not([type]), textarea, select {
   width: 100%; min-height: 50px; padding: 12px 14px; font: inherit; color: inherit; background: #fff;
   border: 1.5px solid #cfc5b8; border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
 textarea { min-height: 84px; resize: vertical; }
@@ -215,6 +215,39 @@ footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 footer a { color: var(--muted); padding: 8px 0; display: inline-block; }
 footer .org { margin-top: 14px; display: flex; align-items: center; gap: 10px; }
 footer .org img { height: 26px; width: auto; opacity: .85; }
+
+/* Einlass */
+.ci-bar { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 2; }
+.ci-bar-in { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.ci-bar img { height: 28px; width: auto; }
+.ci-bar b { font-family: var(--serif); font-weight: 400; font-size: 20px; }
+.ci-count { margin-left: auto; font-weight: 700; font-size: 15px; background: rgba(255,255,255,.12); padding: 6px 12px; border-radius: 999px; }
+.ci { padding-top: 6px; }
+.ci-panel { border-radius: var(--radius); padding: 22px 20px; margin: 14px 0; border: 3px solid transparent; }
+.ci-panel.idle { background: #fff; border-color: var(--line); text-align: center; }
+.ci-panel.ok { background: var(--ok-bg); border-color: var(--ok); }
+.ci-panel.done { background: var(--ok); color: #fff; }
+.ci-panel.warn { background: var(--warn-bg); border-color: #e0a100; }
+.ci-panel.bad { background: var(--bad-bg); border-color: var(--bad); }
+.ci-big { font: 400 34px/1.1 var(--serif); margin: 4px 0 8px; }
+.ci-state { font-weight: 800; font-size: 26px; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 4px; }
+.ci-panel.ok .ci-state { color: var(--ok); } .ci-panel.warn .ci-state { color: var(--warn); } .ci-panel.bad .ci-state { color: var(--bad); }
+.ci-name { font: 400 clamp(32px, 9vw, 46px)/1.1 var(--serif); margin: 6px 0 10px; overflow-wrap: anywhere; }
+.ci-reason { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+.ci-meta { font-size: 14px; opacity: .85; margin: 6px 0 0; }
+.ci-go { min-height: 68px; font-size: 22px; margin-top: 16px; background: var(--ok); }
+.ci-go:hover { background: #0f5a39; }
+.ci-actions { margin-top: 14px; }
+.ci-panel.done .btn.ghost { color: #fff; border-color: rgba(255,255,255,.6); }
+.ci-search { display: flex; gap: 8px; }
+.ci-search input { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; }
+.ci-list { margin-top: 12px; display: grid; gap: 8px; }
+.ci-item { text-align: left; border: 1.5px solid var(--line); border-left-width: 6px; background: #fff; border-radius: 12px; padding: 10px 14px; min-height: 56px; font: 15px var(--sans); cursor: pointer; display: grid; gap: 2px; }
+.ci-item b { font-size: 17px; } .ci-item span { font-size: 13px; color: var(--muted); }
+.ci-item.ok { border-left-color: var(--ok); } .ci-item.warn { border-left-color: #e0a100; } .ci-item.bad { border-left-color: var(--bad); }
+.ci-more summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+.ci-setup svg { width: 220px; height: 220px; display: block; margin: 8px auto; }
+.bigcode { font-size: 18px; background: #faf5ec; padding: 6px 10px; border-radius: 8px; cursor: pointer; letter-spacing: .06em; }
 
 @media (min-width: 720px) {
   .stage { padding: 22px 0 108px; }
