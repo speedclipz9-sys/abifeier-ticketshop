@@ -40,10 +40,10 @@
   }
   function frame(content, withBar) {
     statsEl = h('span', { class: 'ci-count', role: 'status', 'aria-live': 'polite' });
-    var bar = h('div', { class: 'ci-bar' },
+    var bar = h('header', { class: 'ci-bar' },
       h('div', { class: 'wrap ci-bar-in' },
         h('img', { src: S().B.logoLight, alt: '' }),
-        h('b', null, 'Einlass'),
+        h('h1', null, 'Einlass'),
         withBar ? statsEl : null));
     S().mount([bar, h('main', { class: 'wrap ci' }, content)]);
     drawStats();

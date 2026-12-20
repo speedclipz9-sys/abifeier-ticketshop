@@ -14,24 +14,24 @@ function legalHtml_(view, lang) {
     (en ? 'Email: ' : 'E-Mail: ') + '<a href="mailto:' + esc_(mail) + '">' + esc_(mail) + '</a></p>';
 
   if (view === 'imprint') {
-    return draft + '<h3>' + (en ? 'Provider' : 'Anbieter') + '</h3>' + addr +
-      '<h3>' + (en ? 'Responsible for content' : 'Verantwortlich für den Inhalt') + '</h3><p>' + esc_(person) + ', ' + esc_(s.imprint_address) + '</p>' +
+    return draft + '<h2>' + (en ? 'Provider' : 'Anbieter') + '</h2>' + addr +
+      '<h2>' + (en ? 'Responsible for content' : 'Verantwortlich für den Inhalt') + '</h2><p>' + esc_(person) + ', ' + esc_(s.imprint_address) + '</p>' +
       '<p>' + (en ? 'This ticket shop is a private, non-commercial project of the graduating class for its graduation party.'
         : 'Dieser Ticketshop ist ein privates, nicht kommerzielles Projekt des Abiturjahrgangs für die eigene Abifeier.') + '</p>';
   }
 
   if (view === 'terms') {
-    return draft + '<h3>' + (en ? 'Cancellation' : 'Stornierung') + '</h3><p>' + esc_(en ? s.cancel_policy_en : s.cancel_policy_de) + '</p>' +
-      '<h3>' + (en ? 'How to cancel or transfer' : 'So stornierst du oder schreibst um') + '</h3><p>' +
+    return draft + '<h2>' + (en ? 'Cancellation' : 'Stornierung') + '</h2><p>' + esc_(en ? s.cancel_policy_en : s.cancel_policy_de) + '</p>' +
+      '<h2>' + (en ? 'How to cancel or transfer' : 'So stornierst du oder schreibst um') + '</h2><p>' +
       (en ? 'Use the link to your order page from your confirmation email, or write to ' : 'Nutze den Link zu deiner Bestellseite aus der Bestätigungsmail oder schreib an ') +
       '<a href="mailto:' + esc_(s.contact_email) + '">' + esc_(s.contact_email) + '</a>.</p>' +
-      '<h3>' + (en ? 'Payment' : 'Zahlung') + '</h3><p>' +
+      '<h2>' + (en ? 'Payment' : 'Zahlung') + '</h2><p>' +
       (en ? 'Please pay within ' + s.payment_days + ' days. If no payment is received, the order expires and the tickets are released again. Refunds are made to the account or PayPal account from which you paid.'
         : 'Bitte zahle innerhalb von ' + s.payment_days + ' Tagen. Geht keine Zahlung ein, verfällt die Bestellung und die Tickets werden wieder frei. Erstattungen gehen auf das Konto bzw. das PayPal-Konto zurück, von dem du gezahlt hast.') + '</p>';
   }
 
   // Datenschutz
-  var h = function (t) { return '<h3>' + esc_(t) + '</h3>'; };
+  var h = function (t) { return '<h2>' + esc_(t) + '</h2>'; };
   if (en) {
     return draft +
       h('Who is responsible?') + addr +

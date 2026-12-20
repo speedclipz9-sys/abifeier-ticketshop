@@ -24,6 +24,7 @@ function doGet(e) {
   tpl.bootJson = jsonForHtml_(boot);
   tpl.lang = lang;
   var s = getSettings_();
+  tpl.title = lang === 'en' ? s.event_name_en : s.event_name_de;
   return tpl.evaluate()
     .setTitle(lang === 'en' ? s.event_name_en : s.event_name_de)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')

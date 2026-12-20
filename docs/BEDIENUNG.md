@@ -89,3 +89,17 @@ Manager-Seite → **E-Mail** → **Rundmail an Gäste**:
 5. Die Zahl der Empfänger eintippen und auf **An alle senden** tippen.
 
 Gmail erlaubt etwa **100 Mails pro Tag**. Was darüber liegt, geht automatisch in den nächsten Stunden und Tagen raus (Warteschlange). Plane Rundmails deshalb ein paar Tage vor dem Termin.
+
+## Nach der Feier: Daten löschen
+Aus Datenschutzgründen sollen Namen, E-Mails, Allergien usw. gelöscht werden, sobald sie nicht mehr gebraucht werden.
+
+1. Erst **alle Erstattungen erledigen** und jeweils **Als erstattet markieren**. Vorher geht das Löschen nicht.
+2. Manager-Seite → **Nach der Feier** (oder Menü **Schalter → Daten nach der Feier löschen …**).
+3. Die Vorschau lesen. Sie zeigt, was gelöscht wird und was bleibt. Für die Abrechnung bleiben pro Bestellung: Code, Datum, Anzahl, Betrag, Zahlungsart, Status und PayPal-Nummern.
+4. `DATEN LÖSCHEN` eintippen und bestätigen. Der Shop wird geschlossen, und alle Zugangscodes werden neu erzeugt.
+5. **Danach noch von Hand:**
+   - **Versionsverlauf:** Google Sheets bewahrt alte Fassungen auf. Deshalb im Sheet **Datei → Kopie erstellen** wählen (die Kopie hat keinen Verlauf) und dann das Original in den Papierkorb legen und den Papierkorb leeren. Oder du lädst die Abrechnung herunter (**Datei → Herunterladen → Excel**) und löschst die ganze Tabelle.
+   - **Gmail:** Im Konto, unter dem der Shop läuft, liegen die verschickten Mails im Ordner **Gesendet**. Bitte löschen, zum Beispiel per Suche nach dem Veranstaltungsnamen.
+   - **PayPal:** Auf der Manager-Seite → Einstellungen die PayPal-Zugangsdaten **löschen**. Im PayPal-Entwicklerbereich die App löschen.
+   - **Ausdrucke** der Gästeliste vernichten.
+

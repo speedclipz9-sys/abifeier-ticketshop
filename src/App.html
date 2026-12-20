@@ -452,7 +452,7 @@
   function kvRow(label, value, opts) {
     opts = opts || {};
     var btn = opts.copy !== false ? h('button', { type: 'button', class: 'btn ghost small', onclick: function (e) { copyText(opts.copyValue || value, e.currentTarget); } }, tr('copy')) : null;
-    return h('div', { class: 'kv-row' + (opts.key ? ' key' : '') }, h('dt', null, label), h('dd', null, value), btn);
+    return h('div', { class: 'kv-row' + (opts.key ? ' key' : '') }, h('dt', null, label), h('dd', null, value), btn ? h('dd', { class: 'kv-act' }, btn) : null);
   }
   function viewOrder(justPlaced) {
     var o = B.order;

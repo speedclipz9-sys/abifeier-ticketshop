@@ -8,7 +8,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 - Nach der Zahlung kommen die Tickets mit QR-Code per E-Mail.
 - Am Eingang scannt das Team die QR-Codes mit der normalen Handykamera.
 
-**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md). **Einlass-Team:** [docs/EINLASS.md](docs/EINLASS.md) (So läuft der Abend).
+**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md). **Einlass-Team:** [docs/EINLASS.md](docs/EINLASS.md) (So läuft der Abend). **Vor dem Start klären:** [docs/OFFENE-PUNKTE.md](docs/OFFENE-PUNKTE.md).
 
 ## Stand
 
@@ -20,7 +20,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 | 4 | Einlass: Prüfseite mit Team-Code, Einchecken/Rückgängig, Namenssuche, Zähler, Handy-Einrichtung per QR | ✅ fertig |
 | 5 | PayPal: Orders API v2 (Sandbox/Live), Einzug nach Rückkehr, stündliches Nachprüfen, „Bei PayPal prüfen“, PayPal.Me als Alternative | ✅ fertig (gegen nachgebautes PayPal getestet) |
 | 6 | Automatik: Zahlungserinnerung, Ablauf, Warteliste mit Reservierung, Storno/Umschreiben durch Gäste, Rundmail | ✅ fertig |
-| 7 | Feinschliff: Englisch, Design, Datenschutzseiten, Anleitungen | offen |
+| 7 | Feinschliff: Barrierefreiheit (axe-Prüfung ohne Befund), 360-px-Prüfung, Englisch vollständig, „Daten nach der Feier löschen“, Abschlussliste | ✅ fertig |
 
 ## Aufbau
 
@@ -44,6 +44,7 @@ src/                 ← wird mit clasp zu Google hochgeladen
   SelfService.gs     Gäste stornieren/schreiben um (Bestellseite)
   Broadcast.gs       Rundmail mit Vorschau und Testversand
   MailMore2.gs       Mails: Erinnerung, Ablauf, Warteliste, Rundmail, Erstattung (Team)
+  Cleanup.gs         „Daten nach der Feier löschen“ mit Vorschau
   Web.gs             doGet und alle öffentlichen api_*-Funktionen
   Setup.gs           setup(), Menü im Sheet, stündliche Automatik
   Legal.gs           Impressum, Datenschutz, Stornoregeln (Entwürfe)

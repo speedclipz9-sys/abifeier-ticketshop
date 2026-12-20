@@ -29,6 +29,8 @@ var ADMIN_ACTIONS_ = {
   broadcastPreview: function (p) { return adminBroadcastPreview_(p); },
   broadcastTest: function (p) { return adminBroadcastTest_(p); },
   broadcastSend: function (p) { return adminBroadcastSend_(p); },
+  cleanupPreview: function () { return cleanupPreview_(); },
+  cleanupRun: function (p) { return cleanupRun_(p.confirm, 'Manager-Seite'); },
   runAuto: function () { var r = autoPayments_(); r.lapsed = waitlistSweep_(); r.ok = true; return r; },
   bankBook: function (p) { return bankBook_(p.entries, 'Manager-Seite (Kontoauszug)'); },
   deleteTests: function (p) {

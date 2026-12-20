@@ -55,15 +55,15 @@
   }
 
   /* ---------- Rahmen mit Reitern ---------- */
-  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['waitlist', 'Warteliste'], ['checkin', 'Einlass'], ['mail', 'E-Mail']];
+  var TABS = [['overview', 'Übersicht'], ['orders', 'Bestellungen'], ['bank', 'Kontoauszug'], ['settings', 'Einstellungen'], ['students', 'Abiturienten'], ['waitlist', 'Warteliste'], ['checkin', 'Einlass'], ['mail', 'E-Mail'], ['cleanup', 'Nach der Feier']];
   function dashboard(tab) {
     var panel = h('div', { id: 'panel', role: 'tabpanel' }, h('p', { class: 'muted' }, 'Lade …'));
-    var tabs = h('div', { class: 'tabs', role: 'tablist' });
+    var tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Bereiche' });
     TABS.forEach(function (t) {
       tabs.appendChild(h('button', { type: 'button', role: 'tab', 'aria-selected': t[0] === tab ? 'true' : 'false', onclick: function () { dashboard(t[0]); } }, t[1]));
     });
-    tabs.appendChild(h('button', { type: 'button', onclick: logout }, 'Abmelden'));
-    frame([tabs, panel]);
+    var bar = h('div', { class: 'tabbar' }, tabs, h('button', { type: 'button', class: 'logout', onclick: logout }, 'Abmelden'));
+    frame([bar, panel]);
     var fn = RENDER[tab];
     fn(panel);
   }
@@ -124,14 +124,15 @@
           return (o.code + ' ' + o.student + ' ' + o.name + ' ' + o.email).toLowerCase().indexOf(q) >= 0;
         }).forEach(function (o) {
           var detailRow = h('tr', { hidden: true }, h('td', { colspan: '5' }));
-          var tr = h('tr', { class: 'clickable', tabindex: '0', 'aria-expanded': 'false', onclick: toggle, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
-            h('td', null, h('b', null, o.code), h('br'), h('span', { class: 'muted' }, o.created)),
+          var opener = h('button', { type: 'button', class: 'linkbtn', 'aria-expanded': 'false', onclick: function (e) { e.stopPropagation(); toggle(); } }, h('b', null, o.code));
+          var tr = h('tr', { class: 'clickable', onclick: toggle },
+            h('td', null, opener, h('br'), h('span', { class: 'muted' }, o.created)),
             h('td', null, o.name, h('br'), h('span', { class: 'muted' }, o.email)), h('td', null, o.student),
             h('td', null, o.qty + ' · ' + o.amount, h('br'), h('span', { class: 'muted' }, o.method)),
             h('td', null, h('span', { class: 'pill ' + STATUS_CLASS[o.status] }, o.status), h('br'), h('span', { class: 'muted' }, o.due && o.status === 'offen' ? 'Frist ' + o.due : '')));
           function toggle() {
             var open = detailRow.hidden;
-            detailRow.hidden = !open; tr.setAttribute('aria-expanded', open ? 'true' : 'false');
+            detailRow.hidden = !open; opener.setAttribute('aria-expanded', open ? 'true' : 'false');
             if (open) orderDetail(o.code, detailRow.firstChild, function () { RENDER.orders(panel); });
           }
           body.appendChild(tr); body.appendChild(detailRow);
@@ -424,8 +425,39 @@
           h('p', { class: 'lead' }, 'So rückt jemand nach: Wird ein Platz frei (Storno oder abgelaufene Bestellung), auf „Einladen“ tippen. Die Plätze sind dann ' + r.inviteHours + ' Stunden nur für diese Person reserviert. Bestellt sie nicht, verfällt die Einladung, und du lädst die nächste Person ein.'),
           msg,
           h('label', { class: 'hint', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', onchange: function (e) { showDone = e.target.checked; draw(); } }), 'auch erledigte Einträge zeigen'),
-          h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Nr.'), h('th', null, 'Name'), h('th', null, 'Anz.'), h('th', null, 'Status'), h('th', null, ''))), body)))
+          h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Nr.'), h('th', null, 'Name'), h('th', null, 'Anz.'), h('th', null, 'Status'), h('th', null, h('span', { class: 'sr' }, 'Aktionen')))), body)))
       ]);
+    }, function () {});
+  };
+
+  /* ---------- Nach der Feier: Daten löschen ---------- */
+  RENDER.cleanup = function (panel) {
+    call('cleanupPreview').then(function (r) {
+      if (!r.ok) return fill(panel, errBox(r.error));
+      var ul = function (items) { return h('ul', null, items.map(function (x) { return h('li', null, x); })); };
+      var conf = h('input', { id: 'clconf', type: 'text', autocomplete: 'off', spellcheck: 'false' });
+      var msg = h('p', { role: 'status', class: 'ok-msg' });
+      var btn = h('button', { type: 'submit', class: 'btn' }, 'Endgültig löschen');
+      fill(panel, h('form', { class: 'section', onsubmit: function (e) {
+        e.preventDefault();
+        if (!confirm('Wirklich alle personenbezogenen Daten löschen? Das lässt sich nicht rückgängig machen.')) return;
+        busyBtn(btn, true, 'Lösche …');
+        call('cleanupRun', { confirm: conf.value }).then(function (x) {
+          busyBtn(btn, false, 'Endgültig löschen');
+          if (!x.ok) { msg.className = 'err'; msg.textContent = x.error; return; }
+          msg.className = 'ok-msg';
+          msg.textContent = '✓ Erledigt: ' + x.anonymized + ' Bestellungen anonymisiert, ' + x.testsDeleted + ' Testbestellungen gelöscht. Alle Zugangscodes sind neu – du wirst gleich abgemeldet. Bitte jetzt noch die Schritte aus der Anleitung (Versionsverlauf, Gmail „Gesendet“).';
+          setTimeout(logout, 9000);
+        }, function () { busyBtn(btn, false, 'Endgültig löschen'); });
+      } },
+        h('h2', null, 'Daten nach der Feier löschen'),
+        h('p', { class: 'lead' }, 'Aus Datenschutzgründen sollen personenbezogene Daten gelöscht werden, sobald sie nicht mehr gebraucht werden. Hier siehst du vorher genau, was passiert.'),
+        r.blockers.length ? h('div', { class: 'formerr' }, h('b', null, 'Noch nicht möglich:'), ul(r.blockers)) : null,
+        h('h3', null, 'Wird gelöscht'), ul(r.remove),
+        h('h3', null, 'Bleibt (für die Abrechnung)'), ul(r.keep),
+        h('h3', null, 'Danach'), ul(r.after),
+        r.allowed ? [h('div', { class: 'field' }, h('label', { for: 'clconf' }, 'Zum Bestätigen „' + r.confirmWord + '“ eintippen'), conf), btn] : null,
+        msg));
     }, function () {});
   };
 
