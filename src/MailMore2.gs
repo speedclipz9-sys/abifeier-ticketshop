@@ -16,7 +16,7 @@ function renderMailMore2_(type, o, lang, data, s) {
       if (!bank.missing) {
         var rows = [[M('tbl_holder'), bank.holder], [M('tbl_iban'), bank.iban]];
         if (bank.bic) rows.push([M('tbl_bic'), bank.bic]);
-        rows.push([M('tbl_amount'), amount], [M('tbl_ref'), '<b style="font-size:16px;letter-spacing:1px;">' + esc_(o.code) + '</b>', true]);
+        rows.push([M('tbl_amount'), amount], [M('tbl_ref'), '<b style="font-size:16px;letter-spacing:1px;">' + esc_(referenceOf_(o)) + '</b>', true]);
         body += mailTable_(rows);
       }
     }

@@ -116,8 +116,6 @@ test('Ein Name wie =1+1 oder <b>Test</b> richtet nichts an; +49 bleibt erhalten'
   const o = order({ qty: 2, name: '=1+1', phone: '+49 89 1234567', billAddress: '@SUM(A1)' });
   o.tickets[0].guest = '<b>Test</b> <script>alert(1)</script>';
   o.tickets[1].guest = '-2+3 =HYPERLINK("http://x")';
-  o.tickets[1].allergies = '=cmd|calc';
-  o.tickets[1].consent = true;
   const r = env.run('api_placeOrder', o);
   assert.equal(r.ok, true);
   assert.deepEqual(env.state.formulaWrites, [], 'keine Formel gespeichert');
@@ -126,9 +124,10 @@ test('Ein Name wie =1+1 oder <b>Test</b> richtet nichts an; +49 bleibt erhalten'
   assert.equal(row.Telefon, '+49 89 1234567');
   const t = env.rows('Tickets');
   assert.equal(t[0]['Name des Gastes'], '<b>Test</b> <script>alert(1)</script>');
-  assert.equal(t[1].Allergien, '=cmd|calc');
-  // E-Mail escaped
-  const mail = env.state.mails[0];
+  assert.equal(row.Rechnungsadresse, '', 'Rechnungsadresse wird nicht mehr gespeichert');
+  // E-Mail escaped (Ticket-Mail nach Zahlung zeigt die Namen)
+  env.ctx.markPaid_(r.code, {});
+  const mail = env.state.mails.at(-1);
   assert.ok(!mail.htmlBody.includes('<b>Test</b>'));
   assert.ok(mail.htmlBody.includes('&lt;b&gt;Test&lt;/b&gt;'));
   // Bestellseite: Daten im BOOT-JSON können das <script> nicht beenden
@@ -153,16 +152,27 @@ test('Pflichtfelder und Einwilligung werden auf dem Server geprüft', () => {
     const r = env.run('api_placeOrder', o);
     assert.equal(r.ok, false, field); assert.equal(r.field, field);
   }
-  const a = order(); a.tickets[0].guest = 'Madonna';
-  assert.equal(env.run('api_placeOrder', a).field, 'tickets.0.guest');
-  const b = order(); b.tickets[0].food = 'fleisch';
-  assert.equal(env.run('api_placeOrder', b).field, 'tickets.0.food');
-  const c = order(); c.tickets[0].allergies = 'Nüsse'; c.tickets[0].consent = 'true';
-  assert.equal(env.run('api_placeOrder', c).field, 'tickets.0.consent');
-  c.tickets[0].consent = true;
-  assert.equal(env.run('api_placeOrder', c).ok, true);
-  assert.equal(env.rows('Tickets')[0].Einwilligung, 'ja');
+  // Neues Formular: keine Gästenamen, nur Anzahl vegetarisch/vegan (0 … Anzahl)
+  const nf = (o) => { delete o.tickets; return o; };
+  for (const bad of [-1, 3, 1.5, 'x', undefined]) {
+    assert.equal(env.run('api_placeOrder', nf(order({ qty: 2, veg: bad }))).field, 'veg', String(bad));
+  }
+  const c = nf(order({ qty: 3, veg: 1, name: 'Erika Muster', billName: 'X', billAddress: 'Y' }));
+  const r = env.run('api_placeOrder', c);
+  assert.equal(r.ok, true);
+  const t = env.rows('Tickets');
+  assert.deepEqual(t.map((x) => x['Name des Gastes']), ['Erika Muster', 'Erika Muster', 'Erika Muster']);
+  assert.deepEqual(t.map((x) => x.Essen), ['vegetarisch/vegan', 'alles', 'alles'].map((f) => env.ctx.FOOD_[f === 'alles' ? 'ALL' : 'VEG']));
+  assert.ok(t.every((x) => !x.Allergien && !x.Einwilligung));
+  assert.equal(env.rows('Bestellungen')[0].Rechnungsadresse, '');
   assert.equal(env.rows('Bestellungen').length, 1);
+  // Mail: Hinweis „Bestellung übernommen“ und Zusammenfassung statt Namensliste
+  const m = env.state.mails.at(-1).htmlBody;
+  assert.ok(m.includes('Deine Bestellung wurde übernommen. Sobald du bezahlt hast'));
+  assert.ok(m.includes('3 Person(en)<br>davon 1 vegetarisch/vegan'));
+  const v = env.run('api_getOrder', r.code, r.key, 'de').order;
+  assert.equal(v.veg, 1);
+  assert.equal(v.bank.reference, r.code + ' Max Mustermann');
 });
 
 test('Doppelklick: gleiche Absende-ID erzeugt nur eine Bestellung', () => {
@@ -243,7 +253,7 @@ test('Bestellcode ohne verwechselbare Zeichen; Bestellseite nur mit Schlüssel',
   const v = env.run('api_getOrder', r.code, r.key, 'de');
   assert.equal(v.ok, true);
   assert.equal(v.order.status, 'open');
-  assert.equal(v.order.bank.reference, r.code);
+  assert.equal(v.order.bank.reference, r.code + ' Max Mustermann');
   assert.equal(v.order.bank.iban, VALID_IBAN);
   assert.equal(v.order.bank.amount, '200,00 €');
   // Ticket-IDs sind nicht in der Ansicht, solange nicht bezahlt
@@ -359,7 +369,7 @@ test('Seiten werden ausgeliefert (DE/EN, Impressum, Datenschutz)', () => {
   }
   const p = env.ctx.doGet({ parameter: { v: 'privacy' } }).getContent();
   assert.ok(p.includes('ENTWURF'));
-  assert.ok(p.includes('Art. 9 Abs. 2 lit. a DSGVO'));
+  assert.ok(!p.includes('Allergi'));
 });
 
 test('Datum und Geld werden richtig formatiert (Sommerzeit Berlin)', () => {
@@ -402,4 +412,16 @@ test('Namenssuche: Vorschläge und Nachsicht bei fehlenden Namensteilen', () => 
   // Ohne Liste: keine Vorschläge (jeder Name wird angenommen)
   env.ctx.adminSaveStudents_('');
   assert.deepEqual(s('paula').names, []);
+});
+
+test('Verwendungszweck: Bestellcode + Name, nur bankübliche Zeichen', () => {
+  const env = freshEnv();
+  const ref = (student) => env.ctx.referenceOf_({ code: 'ABI27-K7QF2', student });
+  assert.equal(ref('Kira Rüßmann'), 'ABI27-K7QF2 Kira Ruessmann');
+  assert.equal(ref('Noah Boehm-Tettelbach'), 'ABI27-K7QF2 Noah Boehm-Tettelbach');
+  assert.equal(ref('Ana López-Quiñones Pacheco'), 'ABI27-K7QF2 Ana Lopez-Quinones Pacheco');
+  assert.equal(ref('Clarissa Gröger'), 'ABI27-K7QF2 Clarissa Groeger');
+  assert.equal(ref('<b>"x"</b>'), 'ABI27-K7QF2 b x /b');
+  assert.equal(ref(''), 'ABI27-K7QF2');
+  assert.ok(ref('A'.repeat(300)).length <= 140);
 });

@@ -29,10 +29,10 @@ Auf der **Manager-Seite → Bestellungen** auf die Bestellung tippen. Im Sheet g
 - **Bei PayPal prüfen** (nur bei PayPal „automatisch“): fragt PayPal sofort, ob das Geld da ist, und bucht dann. Normalerweise passiert das von selbst – direkt nach der Zahlung oder spätestens im stündlichen Automatik-Lauf.
 - **Stornieren:** Die Plätze werden frei, und der Gast bekommt eine E-Mail. War die Bestellung schon bezahlt, erstattest du das Geld **selbst** bei Bank oder PayPal und klickst danach auf **Als erstattet markieren**.
 - **Tickets erneut senden:** wenn jemand die Mail nicht findet.
-- **Name ändern** (Umschreiben auf eine andere Person): Das Ticket bekommt einen **neuen QR-Code**, der alte gilt dann nicht mehr. Die neuen Tickets gehen automatisch per E-Mail raus.
+- **Name ändern** (nur noch auf der Manager-Seite; Gäste geben keine Namen je Ticket mehr an): Das Ticket bekommt einen **neuen QR-Code**, der alte gilt dann nicht mehr. Die neuen Tickets gehen automatisch per E-Mail raus.
 
 ## Exporte (Menü → Exporte)
-- **Catering:** Gäste, Essen und Allergien, ohne Kontaktdaten. Weitergeben über „Datei → Herunterladen → PDF“.
+- **Catering:** Anzahl Essen (normal und vegetarisch/vegan), ohne Kontaktdaten. Weitergeben über „Datei → Herunterladen → PDF“.
 - **Gästeliste für den Einlass:** sortiert nach Nachnamen. Am Vorabend ausdrucken, als Notfallplan ohne Internet.
 
 ## Schalter (Menü → Schalter)
@@ -53,10 +53,7 @@ Auf der **Manager-Seite → Bestellungen** auf die Bestellung tippen. Im Sheet g
 Sofort auslösen: **Manager-Seite → Übersicht → Automatik → Jetzt ausführen**.
 
 ## Gäste ändern selbst (Bestellseite)
-Bis zum Beginn der Feier können Gäste auf ihrer Bestellseite unter **„Ändern oder stornieren“**:
-- **ein Ticket umschreiben:**
-  - Das Ticket bekommt einen neuen QR-Code, der alte gilt nicht mehr.
-  - Ist die Bestellung bezahlt, kommen die neuen Tickets per Mail.
+Bis zum Beginn der Feier können Gäste auf ihrer Bestellseite unter **„Bestellung stornieren“**:
 - **die ganze Bestellung stornieren:**
   - Die Plätze werden frei.
   - War schon bezahlt, bekommt ihr eine Mail **„Erstattung nötig“** an die Kontakt-E-Mail.

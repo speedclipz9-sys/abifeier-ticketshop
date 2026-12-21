@@ -37,7 +37,8 @@ test('GiroCode enthält die EPC-Zeilen in der richtigen Reihenfolge und ist lesb
   const r = place(env, 2);
   const o = env.ctx.findOrder_(r.code);
   const s = env.ctx.getSettings_();
-  assert.equal(env.ctx.giroPayload_(s, o), ['BCD', '002', '1', 'SCT', 'COBADEFFXXX', 'Abi-Komitee Phorms München', 'DE89370400440532013000', 'EUR200.00', '', '', r.code].join('\n'));
+  assert.equal(env.ctx.giroPayload_(s, o), ['BCD', '002', '1', 'SCT', 'COBADEFFXXX', 'Abi-Komitee Phorms München', 'DE89370400440532013000', 'EUR200.00', '', '', env.ctx.referenceOf_(o)].join('\n'));
+  assert.match(env.ctx.referenceOf_(o), new RegExp('^' + r.code + ' \\S'));
   // PNG zurücklesen (wie eine Banking-App)
   assert.equal(decodePng(env.ctx.giroCodePng_(s, o)), env.ctx.giroPayload_(s, o));
   // Fehlerkorrektur M: Format-Info prüfen über die Bibliothek
@@ -234,7 +235,6 @@ test('Exporte: Catering ohne Kontaktdaten, Gästeliste nach Nachname', () => {
   const cat = env.sheet('Export Catering')._data;
   const flat = JSON.stringify(cat);
   assert.ok(!flat.includes('@example.com'));
-  assert.ok(flat.includes('Nüsse'));
   assert.match(cat[0][0], /2 Gäste: 1 × alles, 1 × vegetarisch\/vegan/);
   env.ctx.exportGuestlist_();
   const gl = env.sheet('Gästeliste Einlass')._data;
@@ -259,4 +259,15 @@ test('Menü: Bezahlt buchen über die markierte Zeile', () => {
   assert.match(alerts.at(-1), /ist jetzt bezahlt/);
   env.run('menuOverview');
   assert.match(alerts.at(-1), /Bezahlt: 1 Tickets/);
+});
+
+test('Kontoauszug erkennt den neuen Verwendungszweck (Code + Name)', () => {
+  const env = env0();
+  const r = place(env, 1);
+  const o = env.ctx.findOrder_(r.code);
+  const line = '21.12.2026;Eltern Teil;' + env.ctx.referenceOf_(o) + ';100,00';
+  const p = env.ctx.bankPreview_('Buchungstag;Auftraggeber;Verwendungszweck;Betrag\n' + line);
+  const it = p.items.find((x) => x.code === r.code);
+  assert.ok(it, JSON.stringify(p.items));
+  assert.equal(it.status, 'match');
 });

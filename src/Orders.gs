@@ -92,31 +92,34 @@ function validateOrderInput_(input, s) {
   if (!v.student) throw userError_('student_required', 'student');
 
   var qty = Number(input.qty);
-  var tickets = Array.isArray(input.tickets) ? input.tickets : [];
-  if (!(qty === Math.floor(qty)) || qty < s.min_per_order || qty > s.max_per_order || tickets.length !== qty) {
+  // Ältere Aufrufe schicken noch eine Liste je Ticket – dann zählt nur die Essenswahl daraus.
+  var given = Array.isArray(input.tickets) ? input.tickets : null;
+  if (!(qty === Math.floor(qty)) || qty < s.min_per_order || qty > s.max_per_order || (given && given.length !== qty)) {
     throw userError_('qty_range', 'qty', { min: s.min_per_order, max: s.max_per_order });
   }
   v.qty = qty;
-  v.tickets = tickets.map(function (t, i) {
-    t = t || {};
-    var guest = cleanLine_(t.guest, 80);
-    if (guest.length < 3 || guest.split(' ').length < 2) throw userError_('guest_name', 'tickets.' + i + '.guest');
-    var food = t.food === 'all' ? FOOD_.ALL : t.food === 'veg' ? FOOD_.VEG : null;
-    if (!food) throw userError_('food', 'tickets.' + i + '.food');
-    var allergies = cleanText_(t.allergies, 300);
-    if (allergies && t.consent !== true) throw userError_('consent', 'tickets.' + i + '.consent');
-    return { guest: guest, food: food, allergies: allergies, consent: allergies ? 'ja' : '' };
-  });
 
   v.name = cleanLine_(input.name, 80);
   if (v.name.length < 2) throw userError_('name', 'name');
+
+  // Keine Gästenamen mehr: alle Tickets laufen auf den Namen der bestellenden Person.
+  // Essen: nur die Anzahl, wie viele vegetarisch/vegan essen; alle anderen essen alles.
+  var veg = given ? given.filter(function (t) { return t && t.food === 'veg'; }).length : Number(input.veg);
+  if (!(veg === Math.floor(veg)) || veg < 0 || veg > qty) throw userError_('food', 'veg');
+  v.veg = veg;
+  v.tickets = [];
+  for (var i = 0; i < qty; i++) {
+    // Namen je Ticket gibt es im Formular nicht mehr; nur falls ein älterer Aufruf sie mitschickt, werden sie übernommen.
+    var g = given && given[i] ? cleanLine_(given[i].guest, 80) : '';
+    v.tickets.push({ guest: g || v.name, food: i < veg ? FOOD_.VEG : FOOD_.ALL, allergies: '', consent: '' });
+  }
   v.email = cleanLine_(input.email, 254).toLowerCase();
   if (!isEmail_(v.email)) throw userError_('email', 'email');
   if (cleanLine_(input.email2, 254).toLowerCase() !== v.email) throw userError_('email2', 'email2');
   v.phone = cleanLine_(input.phone, 30);
   if (v.phone && !/^[+0-9][0-9 ()\/.-]{4,29}$/.test(v.phone)) throw userError_('phone', 'phone');
-  v.billName = cleanLine_(input.billName, 100);
-  v.billAddress = cleanText_(input.billAddress, 300);
+  v.billName = '';
+  v.billAddress = '';
   v.methodKey = input.method === 'paypal' ? 'paypal' : input.method === 'bank' ? 'bank' : null;
   if (!v.methodKey) throw userError_('method', 'method');
   return v;
@@ -231,7 +234,8 @@ function orderView_(o, lang) {
   var sk = statusKey_(o.status);
   var tickets = ticketsOf_(o.code);
   var view = {
-    code: o.code, status: sk, test: isTest_(o),
+    code: o.code, status: sk, test: isTest_(o), reference: referenceOf_(o),
+    veg: tickets.filter(function (t) { return t.food === FOOD_.VEG; }).length,
     created: dateTime_(o.created instanceof Date ? o.created : null, lang),
     due: o.due instanceof Date ? longDate_(o.due, lang) : '',
     qty: Number(o.qty), amount: money_(o.amount, lang), amountNum: Number(o.amount),
@@ -252,11 +256,23 @@ function orderView_(o, lang) {
   return view;
 }
 
+/**
+ * Verwendungszweck: Bestellcode + Name der Abiturientin / des Abiturienten.
+ * Nur Zeichen, die jede Bank im SEPA-Verwendungszweck annimmt (Umlaute werden umschrieben).
+ */
+function referenceOf_(o) {
+  var name = String(o.student || '')
+    .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+  if (name.normalize) name = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  name = name.replace(/[^A-Za-z0-9 .,'+?\/()\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (String(o.code) + (name ? ' ' + name : '')).slice(0, 140);
+}
+
 function bankInfo_(s, o) {
   if (isPlaceholder_(s.bank_iban) || isPlaceholder_(s.bank_holder)) return { missing: true };
   var info = {
     holder: s.bank_holder, iban: formatIban_(s.bank_iban), bic: s.bank_bic || '',
-    amount: money_(o.amount, 'de'), amountNum: Number(o.amount), reference: o.code
+    amount: money_(o.amount, 'de'), amountNum: Number(o.amount), reference: referenceOf_(o)
   };
   if (typeof giroCodeSvg_ === 'function') info.giroSvg = giroCodeSvg_(s, o);
   return info;

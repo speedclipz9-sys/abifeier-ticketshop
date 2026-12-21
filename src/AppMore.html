@@ -58,9 +58,6 @@
       return h('section', { class: 'section' }, h('p', null, o.refund === 'done' ? tr('refundDone') : tr('refundPending')));
     }
     if (!o.selfService || (o.status !== 'open' && o.status !== 'paid')) return null;
-    var msg = h('p', { role: 'status', class: 'ok-msg' });
-    var list = h('ul', { class: 'guests change' });
-    o.tickets.forEach(function (t) { list.appendChild(ticketRow(o, params, t, msg)); });
 
     var confirm = h('input', { type: 'checkbox', id: 'cancel_confirm' });
     var cerr = h('p', { class: 'err', hidden: true, role: 'alert' });
@@ -79,44 +76,10 @@
     return h('details', { class: 'section change-box noprint' },
       h('summary', null, h('h2', null, tr('changeTitle'))),
       h('p', { class: 'lead' }, tr('changeIntro')),
-      msg, list,
-      h('h3', null, tr('cancelTitle')),
       h('p', null, o.status === 'paid' ? tr('cancelTextPaid', { amount: o.amount }) : tr('cancelTextOpen')),
       h('label', { class: 'check', for: 'cancel_confirm' }, confirm, h('span', null, tr('cancelConfirm'))),
       cerr, cbtn);
   };
 
-  function ticketRow(o, params, t, msg) {
-    var li = h('li');
-    function show() {
-      li.textContent = '';
-      li.appendChild(h('b', null, t.guest));
-      if (t.checkedIn) { li.appendChild(h('span', null, tr('checkedInNoChange'))); return; }
-      li.appendChild(h('button', { type: 'button', class: 'btn ghost small', onclick: edit }, tr('renameBtn')));
-    }
-    function edit() {
-      li.textContent = '';
-      var id = 'rename_' + t.nr;
-      var inp = h('input', { id: id, type: 'text', autocomplete: 'off', maxlength: '80' });
-      var e = h('p', { class: 'err', hidden: true, role: 'alert' });
-      var save = h('button', { type: 'submit', class: 'btn small' }, tr('renameSave'));
-      li.appendChild(h('form', { class: 'rename', onsubmit: function (ev) {
-        ev.preventDefault(); e.hidden = true; save.disabled = true;
-        S().rpc('api_orderRename', params.code, params.key, lang(), t.nr, inp.value).then(function (r) {
-          save.disabled = false;
-          if (!r.ok) { e.textContent = r.error; e.hidden = false; inp.setAttribute('aria-invalid', 'true'); inp.focus(); return; }
-          S().showOrder(r.order, { code: params.code, key: params.key }, false);
-          var box = document.querySelector('.change-box');
-          if (box) { box.open = true; var m = box.querySelector('.ok-msg'); if (m) m.textContent = r.order.status === 'paid' ? tr('renameDonePaid') : tr('renameDone'); }
-        }, function () { save.disabled = false; e.textContent = tr('paypalConn'); e.hidden = false; });
-      } },
-        h('label', { for: id }, tr('renameLabel') + ' (' + t.guest + ')'), inp, e,
-        h('p', { class: 'hint' }, tr('renameHint')),
-        h('div', { class: 'actions' }, save, h('button', { type: 'button', class: 'btn ghost small', onclick: show }, tr('renameCancel')))));
-      inp.focus();
-    }
-    show();
-    return li;
-  }
 })();
 </script>

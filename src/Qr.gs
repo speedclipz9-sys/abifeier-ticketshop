@@ -137,7 +137,7 @@ function giroPayload_(s, o) {
     String(s.bank_iban || '').replace(/\s/g, '').toUpperCase(),
     'EUR' + Number(o.amount).toFixed(2),
     '', '',
-    String(o.code).slice(0, 140)
+    referenceOf_(o)
   ].join('\n');
 }
 
@@ -182,7 +182,7 @@ function ticketsPdf_(o, tickets, lang) {
         '<div style="font-family:Georgia,serif;font-size:30px;">' + esc_(event) + '</div>' +
         '<div style="font-size:14px;color:#ecdcb6;margin-top:4px;">' + esc_(s.org_name) + '</div></td></tr>' +
         '<tr><td style="padding:20px;vertical-align:top;width:55%;">' +
-        '<div style="font-size:11px;color:#625b66;text-transform:uppercase;letter-spacing:2px;">' + esc_(t_(lang, 'ui', 'ticketFor')) + '</div>' +
+        '<div style="font-size:11px;color:#625b66;text-transform:uppercase;letter-spacing:2px;">' + esc_(t_(lang, 'ui', t.guest === o.name ? 'orderedBy' : 'ticketFor')) + '</div>' +
         '<div style="font-size:26px;font-weight:bold;margin:4px 0 16px;">' + esc_(t.guest) + '</div>' +
         '<div style="font-size:11px;color:#625b66;text-transform:uppercase;letter-spacing:2px;">' + esc_(t_(lang, 'ui', 'when')) + '</div>' +
         '<div style="font-size:16px;margin:2px 0 12px;">' + esc_(longDate_(s.event_start, lang)) + '<br>' + esc_(time_(s.event_start, lang) + ' – ' + time_(s.event_end, lang)) + '</div>' +

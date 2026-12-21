@@ -145,17 +145,18 @@ function renderMail_(type, code, lang, data) {
     var amount = money_(o.amount, lang);
     var due = longDate_(o.due, lang);
     body += '<p>' + M('order_received_intro', { name: o.name, event: event }) + '</p>';
+    body += '<p style="background:#e6f4ec;color:#17734a;padding:10px 12px;border-radius:8px;"><b>' + M('order_received_next') + '</b></p>';
     if (isTest_(o)) body += '<p style="background:#fff3c4;padding:10px 12px;border-radius:8px;"><b>' + M('order_received_test') + '</b></p>';
     body += mailTable_([
       [M('tbl_code'), o.code],
       [M('tbl_student'), o.student],
-      [M('tbl_tickets'), tickets.map(function (t) { return esc_(t.guest); }).join('<br>'), true],
+      [M('tbl_tickets'), M('tickets_summary', { n: tickets.length, veg: tickets.filter(function (t) { return t.food === FOOD_.VEG; }).length }), true],
       [M('tbl_total'), amount]
     ]);
     if (o.method === METHOD_.PAYPAL) {
       if (s.paypal_mode === 'paypalme' && !isPlaceholder_(s.paypalme_name)) {
         var link = paypalMeLink_(s, o);
-        body += '<p>' + M('order_received_paypalme', { amount: amount, due: due, code: o.code }) + '</p>' + mailButton_(link, 'PayPal: ' + amount);
+        body += '<p>' + M('order_received_paypalme', { amount: amount, due: due, code: referenceOf_(o) }) + '</p>' + mailButton_(link, 'PayPal: ' + amount);
       } else {
         body += '<p>' + M('order_received_paypalapi', { due: due }) + '</p>';
       }
@@ -167,7 +168,7 @@ function renderMail_(type, code, lang, data) {
         body += '<p>' + M('order_received_bank', { amount: amount, due: due }) + '</p>';
         var rows = [[M('tbl_holder'), bank.holder], [M('tbl_iban'), bank.iban]];
         if (bank.bic) rows.push([M('tbl_bic'), bank.bic]);
-        rows.push([M('tbl_amount'), money_(o.amount, lang)], [M('tbl_ref'), '<b style="font-size:16px;letter-spacing:1px;">' + esc_(o.code) + '</b>', true]);
+        rows.push([M('tbl_amount'), money_(o.amount, lang)], [M('tbl_ref'), '<b style="font-size:16px;letter-spacing:1px;">' + esc_(referenceOf_(o)) + '</b>', true]);
         body += mailTable_(rows);
         if (typeof giroCodePng_ === 'function') {
           images.giro = giroCodePng_(s, o);

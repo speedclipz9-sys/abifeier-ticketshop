@@ -160,7 +160,6 @@
 
   /* ---------------- Bestellformular ---------------- */
   var S;
-  function blankTicket() { return { guest: '', food: '', allergies: '', consent: false }; }
   function maxAllowed() {
     var m = Math.min(I.maxQty, I.available);
     if (S.studentRemaining != null) m = Math.min(m, S.studentRemaining);
@@ -208,11 +207,10 @@
 
   function orderForm() {
     S = {
-      student: '', studentRemaining: null, studentChecked: '', qty: I.minQty || 1, tickets: [blankTicket()],
-      name: '', email: '', email2: '', phone: '', billName: '', billAddress: '',
+      student: '', studentRemaining: null, studentChecked: '', qty: I.minQty || 1, veg: 0,
+      name: '', email: '', email2: '', phone: '',
       method: I.methods.length === 1 ? I.methods[0] : '', website: '', submitId: rid()
     };
-    while (S.tickets.length < S.qty) S.tickets.push(blankTicket());
 
     var form = h('form', { id: 'bestellen', novalidate: true, onsubmit: function (e) { e.preventDefault(); submit(); } });
 
@@ -331,56 +329,34 @@
         h('p', { class: 'err', id: 'qty-err', hidden: true, role: 'alert' }))));
     updateQty();
 
-    // 2 – Gäste
-    var ticketList = h('div', { id: 'tickets' });
-    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s2' },
-      h('h2', { id: 'h-s2' }, h('span', { class: 'num' }, '2'), tr('step2')), ticketList));
-
-    function renderTickets() {
-      ticketList.textContent = '';
-      S.tickets.forEach(function (t, i) { ticketList.appendChild(ticketBox(t, i)); });
-    }
-    function ticketBox(t, i) {
-      var p = 't' + i;
-      var consentWrap = h('div', { class: 'field', 'data-field': 'tickets.' + i + '.consent', hidden: !t.allergies.trim() },
-        h('label', { class: 'check' },
-          h('input', { type: 'checkbox', id: p + '-consent', checked: t.consent, 'aria-describedby': p + '-consent-err',
-            onchange: function (e) { t.consent = e.target.checked; clearErr('tickets.' + i + '.consent'); } }),
-          h('span', null, tr('consent'), h('span', { class: 'req', 'aria-hidden': 'true' }, ' *'))),
-        h('p', { class: 'err', id: p + '-consent-err', hidden: true, role: 'alert' }));
-      var foodName = p + '-food';
-      function foodChoice(val, label) {
-        return h('label', { class: 'choice' },
-          h('input', { type: 'radio', name: foodName, value: val, checked: t.food === val, onchange: function () { t.food = val; clearErr('tickets.' + i + '.food'); } }),
-          h('span', null, h('b', null, label)));
+    // 2 – Essen: nur die Anzahl vegetarisch/vegan, keine Namen je Gast
+    var vegWrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'veg-legend', style: 'grid-template-columns:repeat(6,minmax(0,1fr));max-width:400px' });
+    function renderVeg() {
+      vegWrap.textContent = '';
+      for (var n = 0; n <= S.qty; n++) {
+        (function (n) {
+          vegWrap.appendChild(h('label', null,
+            h('input', { type: 'radio', name: 'veg', value: String(n), checked: S.veg === n, 'aria-label': String(n),
+              onchange: function () { S.veg = n; clearErr('veg'); } }),
+            h('span', { 'aria-hidden': 'true' }, String(n))));
+        })(n);
       }
-      return h('div', { class: 'ticket-box' },
-        h('h3', null, h('span', null, tr('ticketN', { n: i + 1 })),
-          i > 0 ? h('button', { type: 'button', class: 'linkbtn', onclick: function () {
-            var prev = S.tickets[i - 1];
-            t.food = prev.food; t.allergies = prev.allergies; t.consent = prev.consent;
-            renderTickets();
-            var el = document.getElementById(p + '-guest'); if (el) el.focus();
-          } }, tr('copyPrev')) : null),
-        field({ id: p + '-guest', field: 'tickets.' + i + '.guest', label: tr('guest'), hint: tr('guestHint'), required: true, autocomplete: i === 0 ? 'name' : 'off', maxlength: 80, value: t.guest,
-          onInput: function (e) { t.guest = e.target.value; clearErr('tickets.' + i + '.guest'); } }),
-        h('div', { class: 'field', 'data-field': 'tickets.' + i + '.food', role: 'radiogroup', 'aria-labelledby': p + '-food-l' },
-          h('p', { class: 'legend', id: p + '-food-l' }, tr('food'), h('span', { class: 'req', 'aria-hidden': 'true' }, ' *')),
-          h('div', { class: 'choices two' }, foodChoice('all', tr('foodAll')), foodChoice('veg', tr('foodVeg'))),
-          h('p', { class: 'err', hidden: true, role: 'alert' })),
-        field({ id: p + '-allergies', field: 'tickets.' + i + '.allergies', label: tr('allergies'), hint: tr('allergiesHint'), textarea: true, maxlength: 300, value: t.allergies,
-          onInput: function (e) { t.allergies = e.target.value; var show = !!t.allergies.trim(); consentWrap.hidden = !show; if (!show) { t.consent = false; $('#' + p + '-consent').checked = false; } } }),
-        consentWrap);
     }
+    form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s2' },
+      h('h2', { id: 'h-s2' }, h('span', { class: 'num' }, '2'), tr('step2')),
+      h('div', { class: 'field', 'data-field': 'veg' },
+        h('p', { class: 'legend', id: 'veg-legend' }, tr('vegQ')),
+        h('p', { class: 'hint' }, tr('vegHint')),
+        vegWrap,
+        h('p', { class: 'err', hidden: true, role: 'alert' }))));
     function setQty(n) {
       S.qty = n;
-      while (S.tickets.length < n) S.tickets.push(blankTicket());
-      S.tickets.length = n;
+      if (S.veg > n) S.veg = n;
       clearErr('qty');
-      renderTickets(); updateTotals();
+      renderVeg(); updateTotals();
       Array.prototype.forEach.call(qtyWrap.querySelectorAll('input'), function (r) { r.checked = Number(r.value) === n; });
     }
-    renderTickets();
+    renderVeg();
 
     // 3 – Kontakt
     function bind(key) { return function (e) { S[key] = e.target.value; clearErr(key); }; }
@@ -390,10 +366,6 @@
       field({ id: 'email', label: tr('email'), hint: tr('emailHint'), type: 'email', inputmode: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: false, required: true, maxlength: 254, onInput: bind('email') }),
       field({ id: 'email2', label: tr('email2'), type: 'email', inputmode: 'email', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, required: true, maxlength: 254, onInput: bind('email2') }),
       field({ id: 'phone', label: tr('phone'), hint: tr('phoneHint'), type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 30, onInput: bind('phone') }),
-      h('details', { class: 'more' },
-        h('summary', null, tr('billing')),
-        field({ id: 'billName', label: tr('billName'), autocomplete: 'billing name', maxlength: 100, onInput: bind('billName') }),
-        field({ id: 'billAddress', label: tr('billAddress'), textarea: true, autocomplete: 'billing street-address', maxlength: 300, onInput: bind('billAddress') })),
       // Spamschutz: verstecktes Feld, das Menschen nicht sehen
       h('div', { 'aria-hidden': 'true', style: 'position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden' },
         h('label', { for: 'website' }, 'Website'),
@@ -449,13 +421,6 @@
       function e(f, m) { errs.push({ field: f, msg: m }); }
       if (!S.student.trim()) e('student', tr('required'));
       else if (S.studentRemaining === 0) e('student', tr('studentNone', { max: I.maxPerStudent }));
-      S.tickets.forEach(function (t, i) {
-        var g = t.guest.trim().replace(/\s+/g, ' ');
-        if (!g) e('tickets.' + i + '.guest', tr('required'));
-        else if (g.length < 3 || g.split(' ').length < 2) e('tickets.' + i + '.guest', tr('guestInvalid'));
-        if (!t.food) e('tickets.' + i + '.food', tr('chooseOne'));
-        if (t.allergies.trim() && !t.consent) e('tickets.' + i + '.consent', tr('consentRequired'));
-      });
       if (S.name.trim().length < 2) e('name', tr('required'));
       var em = S.email.trim().toLowerCase();
       if (!em) e('email', tr('required'));
@@ -485,9 +450,8 @@
       busy = true;
       submitBtn.disabled = true; submitBtn.textContent = tr('submitting');
       var payload = {
-        lang: L, student: S.student, qty: S.qty,
-        tickets: S.tickets.map(function (t) { return { guest: t.guest, food: t.food, allergies: t.allergies, consent: !!t.consent }; }),
-        name: S.name, email: S.email, email2: S.email2, phone: S.phone, billName: S.billName, billAddress: S.billAddress,
+        lang: L, student: S.student, qty: S.qty, veg: S.veg,
+        name: S.name, email: S.email, email2: S.email2, phone: S.phone,
         method: S.method, website: S.website, submitId: S.submitId, invite: (B.params && B.params.invite) || ''
       };
       rpc('api_placeOrder', payload).then(function (r) {
@@ -533,7 +497,7 @@
     var main = h('main', { class: 'wrap' });
     var url = link({ v: 'order', code: B.params.code, key: B.params.key }, o.lang || L);
     main.appendChild(h('section', { class: 'stub' + (o.status === 'paid' ? ' noprint' : '') }, h('div', { class: 'stub-main' },
-      justPlaced ? h('p', { class: 'success', role: 'status', style: 'margin:0' }, '✓ ' + (L === 'en' ? 'Your order has been placed.' : 'Deine Bestellung ist eingegangen.')) : null,
+      o.status === 'open' ? h('p', { class: 'success', role: 'status', style: 'margin:0' }, '✓ ' + tr('orderPlaced')) : null,
       h('div', null, h('p', { class: 'muted', style: 'margin:0' }, tr('orderCode')), h('p', { class: 'code', style: 'margin:2px 0 8px' }, o.code),
         h('span', { class: 'pill ' + o.status }, tr('st_' + o.status)), o.test ? h('span', { class: 'pill test', style: 'margin-left:8px' }, tr('st_test')) : null),
       h('dl', { class: 'kv', style: 'margin:0' },
@@ -548,11 +512,8 @@
     if (o.status === 'expired') main.appendChild(h('section', { class: 'section' }, h('p', null, tr('expiredText'))));
     if (o.status === 'cancelled') main.appendChild(h('section', { class: 'section' }, h('p', null, tr('cancelledText'))));
 
-    var guests = h('ul', { class: 'guests' });
-    o.tickets.forEach(function (t) {
-      guests.appendChild(h('li', null, h('b', null, t.guest), h('span', null, tr('foodShort_' + t.food) + (t.allergies ? ' · ' + t.allergies : ''))));
-    });
-    var ticketsSection = h('section', { class: 'section' }, h('h2', null, tr('guests')), guests);
+    var ticketsSection = h('section', { class: 'section' }, h('h2', null, tr('step2')),
+      h('p', null, tr('vegSummary', { n: o.qty, veg: o.veg || 0 })));
     if (o.status === 'open') ticketsSection.appendChild(h('p', { class: 'hint', style: 'margin-top:12px' }, tr('ticketsAfterPay')));
     if (o.status === 'paid') ticketsSection = ticketCards(o);
     main.appendChild(ticketsSection);
@@ -572,7 +533,7 @@
           h('img', { src: B.logoLight, alt: '', class: 'tk-logo' })),
         h('div', { class: 'tk-body' },
           h('div', { class: 'tk-info' },
-            h('p', { class: 'tk-label' }, tr('ticketFor')),
+            h('p', { class: 'tk-label' }, t.guest === o.name ? tr('orderedBy') : tr('ticketFor')),
             h('p', { class: 'tk-name' }, t.guest),
             h('p', { class: 'tk-label' }, tr('when')), h('p', null, I.date, h('br'), I.time),
             h('p', { class: 'tk-label' }, tr('where')), h('p', null, I.venue, h('br'), I.address),
@@ -602,8 +563,8 @@
   function paypalBox(o) {
     var sec = h('section', { class: 'section' }, h('h2', null, tr('payPaypalTitle')), h('p', null, h('b', null, tr('dueBy', { date: o.due }))));
     if (o.paypalMe) {
-      sec.appendChild(h('p', null, tr('paypalMeText', { code: o.code })));
-      sec.appendChild(h('dl', { class: 'kv' }, kvRow(tr('reference'), o.code, { key: true })));
+      sec.appendChild(h('p', null, tr('paypalMeText', { code: o.reference || o.code })));
+      sec.appendChild(h('dl', { class: 'kv' }, kvRow(tr('reference'), o.reference || o.code, { key: true })));
       sec.appendChild(h('a', { class: 'btn paypal block', href: o.paypalMe, target: '_blank', rel: 'noopener' }, tr('paypalMeBtn', { amount: o.amount })));
     } else if (o.paypalApi && window.ShopExt && ShopExt.paypalButton) {
       sec.appendChild(ShopExt.paypalButton(o, B.params));

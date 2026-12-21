@@ -1,6 +1,6 @@
 # Offene Punkte vor dem Verkaufsstart
 
-Stand: Version 1.1.0. Das ist **keine Rechtsberatung**. Die rechtlichen Punkte bitte mit der Schule bzw. einer fachkundigen Person klären.
+Stand: Version 1.2.0. Das ist **keine Rechtsberatung**. Die rechtlichen Punkte bitte mit der Schule bzw. einer fachkundigen Person klären.
 
 ## Von dir einzutragen (Manager-Seite → Einstellungen)
 - [ ] **Kontoinhaber, IBAN** (BIC freiwillig)
@@ -18,7 +18,6 @@ Stand: Version 1.1.0. Das ist **keine Rechtsberatung**. Die rechtlichen Punkte b
 
 ## Von einer fachkundigen Person prüfen lassen
 - [ ] **Impressum, Datenschutzerklärung, Stornoregeln:** Das sind Entwürfe mit dem Hinweis „ENTWURF – vor dem Start prüfen“. Den Hinweis entfernt man in `src/Legal.gs`, sobald die Texte geprüft sind.
-- [ ] **Allergie-Angaben** sind Gesundheitsdaten. Ist die Einwilligung so in Ordnung? Wer darf sie sehen? (Das Catering bekommt sie ohne Kontaktdaten.)
 - [ ] **Google als Auftragsverarbeiter:** Bei einem privaten Google-Konto gibt es keinen Auftragsverarbeitungsvertrag wie bei Google Workspace. Ist das für euch vertretbar, oder lieber ein Konto der Schule bzw. des Vereins?
 - [ ] **Aufbewahrung:** Wie lange müssen die Abrechnungsdaten aufbewahrt werden (Kasse des Komitees bzw. Vereins)?
 - [ ] **Steuern:** Muss für 141 × 100 € (rund 14.100 €) etwas beachtet werden, etwa Gemeinnützigkeit oder Umsatzsteuer? Das hängt davon ab, wer verkauft.

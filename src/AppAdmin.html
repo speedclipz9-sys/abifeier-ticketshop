@@ -87,10 +87,7 @@
           stat(st.orders, 'Bestellungen'), stat(st.refundsDue, 'Erstattungen offen'), stat(r.queue, 'Mails in Warteschlange')),
         r.test ? h('p', { class: 'hint' }, 'Zahlen oben = Testbestellungen. Echte Bestellungen: ' + r.real.paidQty + ' bezahlt, ' + r.real.openQty + ' offen.') : null));
       nodes.push(h('section', { class: 'section' }, h('h2', null, 'Essen'),
-        h('div', { class: 'stats' }, stat(st.foodAll, 'isst alles'), stat(st.foodVeg, 'vegetarisch/vegan'), stat(st.foodAllPaid, 'davon bezahlt: alles'), stat(st.foodVegPaid, 'davon bezahlt: veg.')),
-        h('h3', null, 'Allergien / Unverträglichkeiten (' + st.allergies.length + ')'),
-        st.allergies.length ? h('div', { class: 'scroll' }, h('table', { class: 'tbl' }, h('thead', null, h('tr', null, h('th', null, 'Gast'), h('th', null, 'Angabe'), h('th', null, 'bezahlt'))),
-          h('tbody', null, st.allergies.map(function (a) { return h('tr', null, h('td', null, a.guest), h('td', null, a.text), h('td', null, a.paid ? 'ja' : 'nein')); })))) : h('p', { class: 'muted' }, 'Keine.')));
+        h('div', { class: 'stats' }, stat(st.foodAll, 'isst alles'), stat(st.foodVeg, 'vegetarisch/vegan'), stat(st.foodAllPaid, 'davon bezahlt: alles'), stat(st.foodVegPaid, 'davon bezahlt: veg.'))));
       nodes.push(h('section', { class: 'section' }, h('h2', null, 'Links'),
         h('p', null, 'Shop für Gäste: ', r.shopUrl ? h('a', { href: r.shopUrl, target: '_blank', rel: 'noopener' }, r.shopUrl) : h('b', null, 'fehlt – siehe Einstellungen → Technik')),
         h('p', { class: 'hint' }, 'Version ' + r.version + ' · E-Mails heute noch möglich: ' + r.mailQuota)));

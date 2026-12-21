@@ -42,6 +42,23 @@ Links in Mails und QR-Codes zeigen weiter auf die alte Version.
 
 ## Was ist neu?
 
+### Version 1.2.0 (Vorschläge vom Elternvertreter)
+- **Keine Namen je Gast mehr:** Man wählt nur die Anzahl (z. B. 4 Personen). Alle Tickets laufen auf den
+  Namen der bestellenden Person („Bestellt von …“, Ticket 1/4, 2/4 …).
+- **Essen:** Nur noch eine Frage: „Wie viele davon essen vegetarisch oder vegan?“ (0 bis Anzahl).
+- **Allergien/Unverträglichkeiten** und die **Rechnungsadresse** sind aus dem Formular entfernt.
+- **Verwendungszweck = Bestellcode + Name der Abiturientin / des Abiturienten**, z. B.
+  „ABI27-K7QF2 Kira Ruessmann“ (Umlaute werden für die Bank umschrieben). Gilt auch für den
+  GiroCode und als Nachricht bei PayPal. Der Kontoauszug-Abgleich erkennt das weiterhin.
+- **Hinweis nach der Bestellung** (Bestellseite und Bestätigungsmail): „Deine Bestellung wurde
+  übernommen. Sobald du bezahlt hast, bekommst du deine Tickets per E-Mail.“
+- Gäste können auf ihrer Bestellseite nur noch **stornieren** (Umschreiben entfällt, weil es keine Namen je Ticket gibt).
+- Datenschutzhinweise angepasst (keine Gästenamen, keine Allergie-Angaben, keine Rechnungsadresse).
+
+**Danach in der Tabelle (Blatt „Einstellungen“) bitte von Hand anpassen**, weil diese Texte dort stehen:
+- **Produkttext (DE/EN):** Den Satz „Das Ticket wird auf den Namen des Gastes ausgestellt.“ löschen.
+- **Stornoregel (DE/EN):** Den Satz „Statt zu stornieren, kannst du ein Ticket auch auf eine andere Person umschreiben.“ löschen.
+
 ### Version 1.1.0
 - **Namenssuche bei „Name der Abiturientin / des Abiturienten“:** Man tippt ein paar Buchstaben
   (z. B. „paula“ oder „simson“) und wählt den Namen aus den Vorschlägen. Die ganze Liste ist nie

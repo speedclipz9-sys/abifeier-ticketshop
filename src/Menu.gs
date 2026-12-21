@@ -121,7 +121,6 @@ function menuOverview() {
     'Erstattungen offen: ' + st.refundsDue,
     '',
     'Essen (bezahlt + offen): alles ' + st.foodAll + ' · vegetarisch/vegan ' + st.foodVeg,
-    'Allergien: ' + (st.allergies.length ? st.allergies.map(function (a) { return a.guest + ': ' + a.text; }).join('; ') : 'keine'),
     '',
     'E-Mails in Warteschlange: ' + ov.queue + ' · heute noch möglich: ' + ov.mailQuota
   ];
