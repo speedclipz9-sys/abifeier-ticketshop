@@ -234,6 +234,78 @@
         updateQty();
       }, function () { studentStatus.textContent = ''; S.studentChecked = ''; });
     }
+    // Suchfeld mit Vorschlägen (Combobox): nur passende Namen werden geladen, nie die ganze Liste.
+    var sug = { names: [], active: -1, timer: null, open: false, seq: 0 };
+    var sugList = h('ul', { class: 'suggest', id: 'student-list', role: 'listbox', 'aria-label': tr('student'), hidden: true });
+    var sugInfo = h('p', { class: 'hint suggest-info', 'aria-live': 'polite' });
+    var studentField = field({ id: 'student', label: tr('student'), required: true, autocomplete: 'off', maxlength: 80, spellcheck: false,
+      hint: tr('studentHint', { max: I.maxPerStudent }), after: [sugList, sugInfo, studentStatus],
+      onInput: function (e) {
+        S.student = e.target.value; S.studentRemaining = null; studentStatus.textContent = ''; clearErr('student'); updateQty();
+        clearTimeout(checkTimer);
+        if (I.studentList) { clearTimeout(sug.timer); sug.timer = setTimeout(loadSuggest, 250); }
+        else checkTimer = setTimeout(checkStudent, 900);
+      },
+      onBlur: function () { clearTimeout(checkTimer); setTimeout(function () { closeSuggest(); checkStudent(); }, 150); } });
+    var sInput = studentField.querySelector('input');
+    if (I.studentList) {
+      sInput.setAttribute('role', 'combobox');
+      sInput.setAttribute('aria-autocomplete', 'list');
+      sInput.setAttribute('aria-expanded', 'false');
+      sInput.setAttribute('aria-controls', 'student-list');
+      sInput.addEventListener('keydown', function (e) {
+        if (!sug.open || !sug.names.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          var d = e.key === 'ArrowDown' ? 1 : -1;
+          setActive((sug.active + d + sug.names.length) % sug.names.length);
+        } else if (e.key === 'Enter' && sug.active >= 0) {
+          e.preventDefault(); chooseStudent(sug.names[sug.active]);
+        } else if (e.key === 'Escape') { e.preventDefault(); closeSuggest(); }
+      });
+    }
+    function normQ(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9äöüßéèáàíóúñç]+/g, ''); }
+    function loadSuggest() {
+      var q = S.student.trim();
+      if (normQ(q).length < 2) { closeSuggest(); sugInfo.textContent = ''; return; }
+      var my = ++sug.seq;
+      rpc('api_studentSuggest', q, L).then(function (r) {
+        if (my !== sug.seq || S.student.trim() !== q) return;
+        renderSuggest(r.ok ? r.names : [], r.ok && r.more);
+      }, function () {});
+    }
+    function renderSuggest(names, more) {
+      sug.names = names || []; sug.active = -1;
+      sugList.textContent = '';
+      sug.names.forEach(function (n, i) {
+        sugList.appendChild(h('li', { id: 'student-opt-' + i, role: 'option', 'aria-selected': 'false',
+          onmousedown: function (e) { e.preventDefault(); },
+          onclick: function () { chooseStudent(n); } }, n));
+      });
+      sug.open = sug.names.length > 0;
+      sugList.hidden = !sug.open;
+      sInput.setAttribute('aria-expanded', sug.open ? 'true' : 'false');
+      sInput.removeAttribute('aria-activedescendant');
+      sugInfo.textContent = !sug.names.length ? tr('studentNoMatch') : more ? tr('studentMore') : '';
+    }
+    function setActive(i) {
+      sug.active = i;
+      Array.prototype.forEach.call(sugList.children, function (li, j) {
+        li.setAttribute('aria-selected', j === i ? 'true' : 'false');
+        if (j === i) li.scrollIntoView({ block: 'nearest' });
+      });
+      sInput.setAttribute('aria-activedescendant', 'student-opt-' + i);
+    }
+    function closeSuggest() {
+      sug.open = false; sug.seq++; sugList.hidden = true; sugList.textContent = ''; sug.names = []; sug.active = -1;
+      if (sInput) { sInput.setAttribute('aria-expanded', 'false'); sInput.removeAttribute('aria-activedescendant'); }
+    }
+    function chooseStudent(n) {
+      clearTimeout(sug.timer);
+      sInput.value = n; S.student = n; S.studentRemaining = null;
+      closeSuggest(); sugInfo.textContent = '';
+      clearErr('student'); checkStudent();
+    }
     var qtyWrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-labelledby': 'qty-legend' });
     function updateQty() {
       var max = maxAllowed();
@@ -251,10 +323,7 @@
     }
     form.appendChild(h('section', { class: 'section', 'aria-labelledby': 'h-s1' },
       h('h2', { id: 'h-s1' }, h('span', { class: 'num' }, '1'), tr('step1')),
-      field({ id: 'student', label: tr('student'), required: true, autocomplete: 'off', maxlength: 80, spellcheck: false,
-        hint: tr('studentHint', { max: I.maxPerStudent }), after: studentStatus,
-        onInput: function (e) { S.student = e.target.value; S.studentRemaining = null; studentStatus.textContent = ''; clearErr('student'); clearTimeout(checkTimer); checkTimer = setTimeout(checkStudent, 900); updateQty(); },
-        onBlur: function () { clearTimeout(checkTimer); checkStudent(); } }),
+      studentField,
       h('div', { class: 'field', 'data-field': 'qty' },
         h('p', { class: 'legend', id: 'qty-legend' }, tr('qty')),
         h('p', { class: 'hint' }, tr('qtyHint', { min: I.minQty, max: I.maxQty })),

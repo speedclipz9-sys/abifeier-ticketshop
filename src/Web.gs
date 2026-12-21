@@ -93,6 +93,13 @@ function api_checkStudent(name, lang) {
   });
 }
 
+function api_studentSuggest(q, lang) {
+  return apiWrap_(lang, function () {
+    var r = suggestStudents_(q);
+    return { ok: true, names: r.names, more: r.more };
+  });
+}
+
 function api_placeOrder(input) {
   input = (input && typeof input === 'object') ? input : {};
   return apiWrap_(input.lang, function () { return placeOrder_(input); });

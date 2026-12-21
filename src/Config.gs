@@ -7,7 +7,7 @@
  * auf "_". Öffentlich sind nur doGet, die api_*-Funktionen, das Menü und setup.
  */
 
-var APP_VERSION_ = '1.0.0';
+var APP_VERSION_ = '1.1.0';
 var TZ_ = 'Europe/Berlin';
 var PLACEHOLDER_ = '‹BITTE EINTRAGEN›';
 

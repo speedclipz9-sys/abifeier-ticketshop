@@ -84,6 +84,14 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--i
 [aria-invalid="true"] { border-color: var(--bad) !important; background: #fffafa; }
 .err { color: var(--bad); font-size: 14px; font-weight: 600; margin: 6px 0 0; display: flex; gap: 6px; }
 .err::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--bad); color: #fff; font-size: 12px; line-height: 18px; text-align: center; margin-top: 1px; }
+/* Namens-Vorschläge unter dem Suchfeld */
+.suggest { list-style: none; margin: 6px 0 0; padding: 4px; background: #fff; border: 1.5px solid #cfc5b8; border-radius: 12px; max-height: 300px; overflow-y: auto; box-shadow: var(--shadow); }
+.suggest[hidden] { display: none; }
+.suggest li { padding: 12px 12px; min-height: 44px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.suggest li + li { border-top: 1px solid var(--line); }
+.suggest li:hover, .suggest li[aria-selected="true"] { background: var(--ink); color: #fff; }
+.suggest-info { margin: 6px 0 0; }
+.suggest-info:empty { display: none; }
 .ok-msg { color: var(--ok); font-size: 14px; font-weight: 600; margin: 6px 0 0; }
 .muted { color: var(--muted); }
 

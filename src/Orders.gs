@@ -43,7 +43,36 @@ function resolveStudent_(name) {
   if (!list.length) return clean;
   var n = normName_(clean);
   for (var i = 0; i < list.length; i++) if (normName_(list[i]) === n) return list[i];
+  // Nachsicht: Fehlen Namensteile (z. B. „Jasper Simson“ statt „Jasper von Simson“), aber passt
+  // genau eine Person mit allen getippten Teilen, wird sie genommen. Mindestens zwei Teile nötig.
+  var qt = n.split(' ').filter(String);
+  if (qt.length >= 2) {
+    var hits = list.filter(function (x) {
+      var xt = normName_(x).split(' ');
+      return qt.every(function (t) { return xt.indexOf(t) >= 0; });
+    });
+    if (hits.length === 1) return hits[0];
+  }
   throw userError_('student_unknown', 'student');
+}
+
+/** Wie normName_, aber Umlaute ohne „e“ (ü → u), damit „Russ“ auch „Rüßmann“ findet. */
+function looseName_(s) {
+  return normName_(String(s || '').replace(/[äÄ]/g, 'a').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u'));
+}
+
+/** Vorschläge für das Suchfeld: jeder getippte Teil muss ein Namensteil anfangen. Höchstens 8 Treffer. */
+var STUDENT_SUGGEST_MAX_ = 8;
+function suggestStudents_(q) {
+  q = cleanLine_(q, 80);
+  var qt = normName_(q).split(' ').filter(String);
+  if (qt.join('').length < 2) return { names: [], more: false };
+  var ql = looseName_(q).split(' ').filter(String);
+  function starts(qs, xs) { return qs.every(function (t) { return xs.some(function (p) { return p.indexOf(t) === 0; }); }); }
+  var hits = studentList_().filter(function (x) {
+    return starts(qt, normName_(x).split(' ')) || starts(ql, looseName_(x).split(' '));
+  }).sort(function (a, b) { return a.localeCompare(b, 'de'); });
+  return { names: hits.slice(0, STUDENT_SUGGEST_MAX_), more: hits.length > STUDENT_SUGGEST_MAX_ };
 }
 
 function studentTaken_(student, orders, test) {

@@ -1,6 +1,6 @@
 {
   "name": "abifeier-ticketshop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ticketshop für die Abifeier 2027 (Google Apps Script + Google Sheet)",
   "directories": {
     "doc": "docs",

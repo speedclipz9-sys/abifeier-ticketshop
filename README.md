@@ -8,7 +8,7 @@ Er läuft als **Google Apps Script Web-App**, die an ein **Google Sheet** gebund
 - Nach der Zahlung kommen die Tickets mit QR-Code per E-Mail.
 - Am Eingang scannt das Team die QR-Codes mit der normalen Handykamera.
 
-**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md). **Einlass-Team:** [docs/EINLASS.md](docs/EINLASS.md) (So läuft der Abend). **Vor dem Start klären:** [docs/OFFENE-PUNKTE.md](docs/OFFENE-PUNKTE.md).
+**Einrichten:** siehe [docs/EINRICHTEN.md](docs/EINRICHTEN.md) (Klick für Klick). **Bedienung:** [docs/BEDIENUNG.md](docs/BEDIENUNG.md). **Einlass-Team:** [docs/EINLASS.md](docs/EINLASS.md) (So läuft der Abend). **Vor dem Start klären:** [docs/OFFENE-PUNKTE.md](docs/OFFENE-PUNKTE.md). **Update einspielen:** [docs/UPDATE.md](docs/UPDATE.md).
 
 ## Stand
 

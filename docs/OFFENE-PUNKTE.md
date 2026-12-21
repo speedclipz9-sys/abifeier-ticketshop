@@ -1,6 +1,6 @@
 # Offene Punkte vor dem Verkaufsstart
 
-Stand: Version 1.0.0. Das ist **keine Rechtsberatung**. Die rechtlichen Punkte bitte mit der Schule bzw. einer fachkundigen Person klären.
+Stand: Version 1.1.0. Das ist **keine Rechtsberatung**. Die rechtlichen Punkte bitte mit der Schule bzw. einer fachkundigen Person klären.
 
 ## Von dir einzutragen (Manager-Seite → Einstellungen)
 - [ ] **Kontoinhaber, IBAN** (BIC freiwillig)

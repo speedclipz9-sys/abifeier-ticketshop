@@ -377,3 +377,29 @@ test('Datum und Geld werden richtig formatiert (Sommerzeit Berlin)', () => {
   const due = env.ctx.endOfDayPlus_(new env.CDate('2027-03-01T10:00:00Z'), 14);
   assert.equal(env.ctx.fd_(due, 'dd.MM.yyyy HH:mm'), '15.03.2027 23:59');
 });
+
+test('Namenssuche: Vorschläge und Nachsicht bei fehlenden Namensteilen', () => {
+  const env = freshEnv();
+  env.ctx.adminSaveStudents_(['Jasper von Simson', 'Noah Boehm-Tettelbach', 'Paula Reisgies', 'Paula Tasche', 'Ana Lopez-Quinones Pacheco', 'Kira Rüßmann'].join('\n'));
+  const s = (q) => env.run('api_studentSuggest', q, 'de');
+  assert.deepEqual(s('p').names, []); // zu kurz
+  assert.deepEqual(s('paula').names, ['Paula Reisgies', 'Paula Tasche']);
+  assert.deepEqual(s('simson').names, ['Jasper von Simson']);
+  assert.deepEqual(s('tettel').names, ['Noah Boehm-Tettelbach']);
+  assert.deepEqual(s('quiñones').names, ['Ana Lopez-Quinones Pacheco']);
+  assert.deepEqual(s('kira russ').names, ['Kira Rüßmann']);
+  assert.deepEqual(s('pa ta').names, ['Paula Tasche']);
+  assert.deepEqual(s('zzz').names, []);
+  assert.deepEqual(s('=1+1').names, []);
+  // Bestellung: exakter Name, fehlende Teile (eindeutig) – aber nicht ein einzelner Vorname
+  assert.equal(env.run('api_checkStudent', 'Jasper Simson', 'de').ok, true);
+  assert.equal(env.run('api_checkStudent', 'noah boehm', 'de').ok, true);
+  assert.equal(env.run('api_checkStudent', 'Noah', 'de').ok, false);
+  assert.equal(env.run('api_checkStudent', 'Paula', 'de').ok, false);
+  const r = env.run('api_placeOrder', order({ student: 'Jasper Simson' }));
+  assert.equal(r.ok, true);
+  assert.equal(env.ctx.findOrder_(r.code).student, 'Jasper von Simson');
+  // Ohne Liste: keine Vorschläge (jeder Name wird angenommen)
+  env.ctx.adminSaveStudents_('');
+  assert.deepEqual(s('paula').names, []);
+});
